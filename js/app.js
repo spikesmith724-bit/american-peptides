@@ -25,8 +25,6 @@ const routes = [
   [/^\/library$/, library.render, "library"],
   [/^\/learn(?:\/([\w-]+))?$/, learn.render, "learn"],
   [/^\/assistant$/, assistant.render, "assistant"],
-  [/^\/chat$/, shells.chat, "chat"],
-  [/^\/group-buys$/, shells.groupbuys, "groupbuys"],
   [/^\/notifications$/, shells.notifications, "more"],
   [/^\/more$/, shells.more, "more"],
   [/^\/settings$/, settings.render, "more"],
@@ -47,7 +45,10 @@ function router() {
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
   view.innerHTML = "";
   const page = document.createElement("div"); page.className = "page"; view.appendChild(page);
-  if (!match) { page.innerHTML = '<div class="card"><h2 class="h2">Not found</h2><p class="muted">That page doesn\'t exist.</p><a class="btn primary" href="#/">Go home</a></div>'; return; }
+  if (!match) { // unknown routes (incl. removed pages) fall back to Home
+    match = { fn: dashboard.render, id: "home", params: [] };
+    if (location.hash && location.hash !== "#/") history.replaceState(null, "", location.pathname + location.search + "#/");
+  }
   try { cleanup = match.fn(page, match.params, query) || null; }
   catch (e) { console.error(e); page.innerHTML = '<div class="card"><h2 class="h2">Something broke</h2><p class="muted">' + esc(e.message) + '</p></div>'; }
   animateCounters(page);

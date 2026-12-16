@@ -10,8 +10,6 @@ export const NAV = [
   { id: "vendors", path: "/vendors", label: "Vendors", icon: "store" },
   { id: "learn", path: "/learn", label: "Learn", icon: "learn" },
   { id: "assistant", path: "/assistant", label: "Liberty Guide", icon: "ai" },
-  { id: "chat", path: "/chat", label: "Live Chat", icon: "chat" },
-  { id: "groupbuys", path: "/group-buys", label: "Group Buys", icon: "users" },
 ];
 export const TABS = ["home", "calculator", "planner", "research", "more"];
 
