@@ -20,14 +20,25 @@ export function render(el, _p, query) {
     <div class="row between" style="margin-top:12px">${ch.ok ? '<span class="tag ok">✓ Math verified</span>' : '<span class="tag red" title="Published value differs from the calculation">⚠ Listed ' + esc(e.listed) + ' U · math says ' + units + ' U</span>'}
      <a class="btn sm primary" href="${calcLink(e)}">${icon("calc")} Load into calculator</a></div>
     ${e.note ? '<div class="muted small" style="margin-top:8px">ⓘ ' + esc(e.note) + '</div>' : ''}</div>`; };
-  const draw = () => {
+  const BATCH = 12; let shown = BATCH, io = null;
+  const draw = (reset = true) => {
+    if (reset) shown = BATCH;
     $$("#lcats .chip", el).forEach(b => b.classList.toggle("on", b.dataset.c === cat));
     const v = q.trim().toLowerCase();
     const hits = LIBRARY.filter(e => (cat === "All" || e.c === cat) && (!v || (e.n + " " + e.f + " " + e.c).toLowerCase().includes(v)));
     $("#lcount", el).textContent = hits.length + " of " + LIBRARY.length + " entries";
-    $("#lgrid", el).innerHTML = (cat === "Bioregulators" || hits.some(e => e.c === "Bioregulators") ? '<div class="notice blue" style="grid-column:1/-1">🔬 ' + esc(BIOREG_NOTE) + '</div>' : '') + (hits.map(card).join("") || '<div class="empty" style="grid-column:1/-1">No matches.</div>');
+    const more = shown < hits.length;
+    $("#lgrid", el).innerHTML = (cat === "Bioregulators" || hits.some(e => e.c === "Bioregulators") ? '<div class="notice blue" style="grid-column:1/-1">🔬 ' + esc(BIOREG_NOTE) + '</div>' : '') + (hits.slice(0, shown).map(card).join("") || '<div class="empty" style="grid-column:1/-1">No matches.</div>')
+      + (more ? '<div class="lib-more" id="lmore"><button class="btn" id="lmoreBtn">Show more (' + (hits.length - shown) + ' left)</button></div>' : '');
+    if (io) { io.disconnect(); io = null; }
+    const m = $("#lmore", el);
+    if (m) {
+      $("#lmoreBtn", el).onclick = () => { shown += BATCH; draw(false); };
+      if ("IntersectionObserver" in window) { io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { shown += BATCH; draw(false); } }, { rootMargin: "400px" }); io.observe(m); }
+    }
   };
   $("#lq", el).oninput = (e) => { q = e.target.value; draw(); };
   $$("#lcats .chip", el).forEach(b => b.onclick = () => { cat = b.dataset.c; draw(); });
   draw();
+  return () => { if (io) io.disconnect(); };
 }

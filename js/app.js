@@ -125,9 +125,9 @@ function initPalette() {
 /* ---------- particle background ---------- */
 function initBg() {
   const c = $("#bg"), ctx = c.getContext("2d"); let w, h, pts = [], raf;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const small = innerWidth < 700; const dpr = Math.min(small ? 1 : 1.5, window.devicePixelRatio || 1);
   const resize = () => { w = c.width = innerWidth * dpr; h = c.height = innerHeight * dpr;
-    const n = Math.round(Math.min(70, (innerWidth * innerHeight) / 16000));
+    const n = Math.round(Math.min(small ? 28 : 55, (innerWidth * innerHeight) / (small ? 26000 : 18000)));
     pts = Array.from({ length: n }, () => ({ x: Math.random() * w, y: Math.random() * h, z: Math.random() * .8 + .2, vx: (Math.random() - .5) * .25 * dpr, vy: (Math.random() - .5) * .25 * dpr, r: Math.random() < .08 })); };
   const draw = () => {
     ctx.clearRect(0, 0, w, h);
