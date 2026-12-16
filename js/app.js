@@ -14,6 +14,9 @@ import * as settings from "./views/settings.js";
 import * as progress from "./views/progress.js";
 import { initReminders, onReminder, logDue, doseText } from "./features/reminders.js";
 import { autoSeed } from "./features/inventory.js";
+import { auth, initAuth } from "./auth.js";
+import { mountGate } from "./views/gate.js";
+import * as admin from "./views/admin.js";
 
 const routes = [
   [/^\/$/, dashboard.render, "home"],
@@ -29,6 +32,8 @@ const routes = [
   [/^\/more$/, shells.more, "more"],
   [/^\/settings$/, settings.render, "more"],
   [/^\/about$/, settings.about, "more"],
+  [/^\/admin$/, admin.render, "admin"],
+  [/^\/account$/, admin.account, "more"],
 ];
 
 function parseHash() {
@@ -49,6 +54,8 @@ function router() {
     match = { fn: dashboard.render, id: "home", params: [] };
     if (location.hash && location.hash !== "#/") history.replaceState(null, "", location.pathname + location.search + "#/");
   }
+  // Tools are members-only: signed-out, pending and denied users see the gate instead
+  if (!auth.unlocked() && !PUBLIC.includes(match.id)) match = { fn: gateView, id: match.id, params: [] };
   try { cleanup = match.fn(page, match.params, query) || null; }
   catch (e) { console.error(e); page.innerHTML = '<div class="card"><h2 class="h2">Something broke</h2><p class="muted">' + esc(e.message) + '</p></div>'; }
   animateCounters(page);
@@ -56,6 +63,21 @@ function router() {
   window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
   const title = (NAV.find(n => n.id === match.id) || {}).label;
   document.title = (title && match.id !== "home" ? title + " · " : "") + "American Peptides";
+}
+const PUBLIC = ["home", "about", "account"];
+function gateView(page) {
+  page.innerHTML = '<div class="gate-page" id="gatePage"></div>';
+  mountGate(page.querySelector("#gatePage"));
+}
+function updateChrome() {
+  const s = auth.get(), av = $(".avatar");
+  if (av) {
+    const nm = (s.profile && s.profile.name) || (s.user && s.user.email) || "";
+    const ini = s.user ? (nm.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "ME") : icon("arrow");
+    av.innerHTML = (s.user ? esc(ini) : '<svg viewBox="0 0 24 24" width="18" height="18" style="fill:none;stroke:#fff;stroke-width:2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>') + (s.admin && s.pending ? '<span class="av-badge">' + s.pending + '</span>' : '');
+    av.setAttribute("href", s.user ? "#/account" : "#/calculator"); av.setAttribute("aria-label", s.user ? "Account" : "Sign in");
+  }
+  const tn = $("#topnav"); if (tn) { const ex = tn.querySelector('[data-id="admin"]'); if (s.admin && !ex) tn.insertAdjacentHTML("beforeend", '<a href="#/admin" data-id="admin">Admin</a>'); if (!s.admin && ex) ex.remove(); }
 }
 function setActive(id) {
   $$("#topnav a").forEach(a => a.classList.toggle("on", a.dataset.id === id));
@@ -160,9 +182,15 @@ onReminder(showReminderBanner);
 try { autoSeed(); } catch (e) { console.warn(e); }
 
 buildNav(); initPalette(); initBg();
-addEventListener("hashchange", router);
-router();
-initReminders();
+$("#view").innerHTML = '<div class="page"><div class="gate card"><p class="muted" style="text-align:center;margin:0">Loading…</p></div></div>';
+let booted = false, lastKey = null;
+auth.sub(() => {
+  updateChrome();
+  if (auth.unlocked()) initReminders();
+  const k = auth.key(); if (k !== lastKey) { lastKey = k; if (booted) router(); }
+});
+document.addEventListener("ap-pending", updateChrome);
+initAuth().catch(e => console.warn("auth", e)).finally(() => { booted = true; lastKey = auth.key(); updateChrome(); addEventListener("hashchange", router); router(); });
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("SW", e)));
 }

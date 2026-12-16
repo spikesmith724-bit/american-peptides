@@ -3,6 +3,8 @@ import { dueOn, logDue, doseText } from "../features/reminders.js";
 import { suggestSite, mixedStatus, activeVialFor, mlForDose, normSite, setLogSite, undoLog } from "../features/doses.js";
 import { mountBodyMap } from "../features/bodymap.js";
 import { sealedTotal } from "../features/inventory.js";
+import { auth } from "../auth.js";
+import { mountGate } from "./gate.js";
 import { store } from "../store.js";
 import { DISCLAIMER } from "../data.js";
 
@@ -79,6 +81,11 @@ export function render(el) {
     ${link("gear", "Settings", "Backup, restore, clear data", "#/settings")}
   </section>
   <p class="muted small" style="margin-top:22px;text-align:center">${esc(DISCLAIMER)}</p>`;
+  if (!auth.unlocked()) { // public landing: hero stays, tools sit behind the gate
+    let n = el.querySelector(".lhero").nextElementSibling; while (n) { const x = n.nextElementSibling; n.remove(); n = x; }
+    el.insertAdjacentHTML("beforeend", '<section class="gate-page" id="gateHome" style="margin-top:22px"></section><p class="muted small" style="margin-top:22px;text-align:center">' + esc(DISCLAIMER) + '</p>');
+    mountGate($("#gateHome", el)); return;
+  }
   drawToday($("#today", el));
 }
 function drawToday(box) {

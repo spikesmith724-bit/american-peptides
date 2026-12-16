@@ -1,0 +1,48 @@
+// Admin: approve or deny people who paid the one-time unlock
+import { $, $$, esc, icon, ico, toast } from "../util.js";
+import { auth, listProfiles, setStatus, refreshPending, signOut } from "../auth.js";
+import { batched } from "../features/batch.js";
+import { priceLabel, CASHTAG } from "../config.js";
+
+const TABS = [["pending", "Pending"], ["approved", "Approved"], ["denied", "Denied"]];
+export function render(el, _p, query) {
+  if (!auth.get().admin) { location.hash = "#/"; return; }
+  let tab = TABS.some(t => t[0] === query.tab) ? query.tab : "pending", q = "", rows = [], alive = true;
+  el.innerHTML = '<div class="page-head"><div><div class="eyebrow">Admin</div><h1 class="h2" style="margin-top:8px">Member <span class="glow-text">approvals</span></h1><p class="sub">Match each Cash App payment (' + esc(priceLabel()) + ' to ' + esc(CASHTAG) + ') to the account email in the note, then approve.</p></div><button class="btn sm" id="aRef">' + icon("clock") + ' Refresh</button></div>'
+    + '<div class="tabs" role="tablist">' + TABS.map(([id, l]) => '<button role="tab" data-t="' + id + '" class="' + (id === tab ? "on" : "") + '">' + l + (id === "pending" ? ' <span class="badge" id="aBadge"' + (auth.get().pending ? "" : " hidden") + '>' + auth.get().pending + '</span>' : '') + '</button>').join("") + '</div>'
+    + '<input class="in" id="aQ" placeholder="Search email, name or note…" style="margin-bottom:12px"><div class="muted small" id="aCount" style="margin-bottom:8px"></div><div class="list" id="aList"></div>';
+  const when = (d) => d ? new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  const row = (p) => '<div class="item admin-row" style="align-items:flex-start">' + ico(tab === "approved" ? "check" : tab === "denied" ? "x" : "clock", tab === "pending") + '<div class="grow"><div class="t" style="word-break:break-all">' + esc(p.email) + '</div>'
+    + '<div class="s">' + (p.name ? esc(p.name) + ' · ' : '') + 'Signed up ' + when(p.created_at) + (p.approved_at ? ' · approved ' + when(p.approved_at) : '') + '</div>'
+    + '<div class="s pay-note">' + (p.payment_note ? 'Payment note: <b>' + esc(p.payment_note) + '</b>' : '<span class="muted">No payment note yet</span>') + '</div>'
+    + '<div class="row" style="margin-top:10px">' + (tab === "pending" ? '<button class="btn sm primary" data-a="approved" data-id="' + p.id + '">' + icon("check") + ' Approve</button><button class="btn sm redbtn" data-a="denied" data-id="' + p.id + '">' + icon("x") + ' Deny</button>'
+      : tab === "approved" ? '<button class="btn sm ghost" data-a="pending" data-id="' + p.id + '">Undo approve</button><button class="btn sm ghost" data-a="denied" data-id="' + p.id + '">Deny</button>'
+      : '<button class="btn sm ghost" data-a="pending" data-id="' + p.id + '">Undo deny</button><button class="btn sm primary" data-a="approved" data-id="' + p.id + '">Approve</button>') + '</div></div></div>';
+  const draw = () => { const f = rows.filter(p => !q || (p.email + " " + (p.name || "") + " " + (p.payment_note || "")).toLowerCase().includes(q));
+    $("#aCount", el).textContent = f.length + " " + TABS.find(t => t[0] === tab)[1].toLowerCase();
+    batched($("#aList", el), f, row, { empty: '<div class="empty">' + (tab === "pending" ? "No one is waiting. New sign-ups show up here." : "Nobody here yet.") + '</div>' }); };
+  const load = async () => { $("#aList", el).innerHTML = '<div class="empty">Loading…</div>'; try { rows = await listProfiles(tab); if (alive) draw(); } catch (e) { $("#aList", el).innerHTML = '<div class="empty">Couldn\'t load: ' + esc(e.message) + '</div>'; } refreshPending(); };
+  $$(".tabs button", el).forEach(b => b.onclick = () => { tab = b.dataset.t; $$(".tabs button", el).forEach(x => x.classList.toggle("on", x === b)); load(); });
+  $("#aQ", el).oninput = (e) => { q = e.target.value.toLowerCase(); draw(); };
+  $("#aRef", el).onclick = load;
+  $("#aList", el).onclick = async (e) => { const b = e.target.closest("[data-a]"); if (!b) return; b.disabled = true;
+    const p = rows.find(r => r.id === b.dataset.id), to = b.dataset.a;
+    try { await setStatus(p.id, to); rows = rows.filter(r => r.id !== p.id); draw(); toast((to === "approved" ? "Approved " : to === "denied" ? "Denied " : "Moved back to pending: ") + p.email); }
+    catch (x) { b.disabled = false; toast("Failed: " + x.message); } };
+  const onPend = (ev) => { const bd = $("#aBadge", el); if (bd) { bd.textContent = ev.detail; bd.hidden = !ev.detail; } };
+  document.addEventListener("ap-pending", onPend);
+  load();
+  return () => { alive = false; document.removeEventListener("ap-pending", onPend); };
+}
+
+export function account(el) {
+  const s = auth.get();
+  if (!s.user) { location.hash = "#/"; return; }
+  el.innerHTML = '<div class="page-head"><div><div class="eyebrow">Account</div><h1 class="h2" style="margin-top:8px">' + esc((s.profile && s.profile.name) || "Your account") + '</h1><p class="sub">' + esc(s.user.email) + '</p></div></div>'
+    + '<div class="grid g2" style="align-items:start"><div class="card"><div class="card-title">' + ico("shield") + '<div><h3 class="h3">Access</h3><div class="muted small">' + (s.profile && s.profile.status === "approved" ? "Unlocked · one-time payment received" : esc((s.profile && s.profile.status) || "unknown")) + (s.offline ? " · offline" : "") + '</div></div></div>'
+    + (s.admin ? '<a class="btn primary block" href="#/admin">' + icon("gear") + ' Admin approvals' + (s.pending ? ' <span class="badge">' + s.pending + '</span>' : '') + '</a>' : '')
+    + '<a class="btn block" href="#/settings" style="margin-top:10px">' + icon("gear") + ' Settings & backup</a>'
+    + '<button class="btn ghost block" id="acOut" style="margin-top:10px">Sign out</button></div>'
+    + '<div class="card"><h3 class="h3">Your data</h3><p class="muted small">Your vials, doses, reminders and check-ins stay on this device. Your account only controls access. Use Settings to back up.</p></div></div>';
+  $("#acOut", el).onclick = async () => { await signOut(); location.hash = "#/"; };
+}

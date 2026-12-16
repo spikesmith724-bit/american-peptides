@@ -1,5 +1,6 @@
 import { $, $$, esc, icon, ico } from "../util.js";
 import { NAV } from "../data.js";
+import { auth } from "../auth.js";
 import { upcoming, notifState, requestNotif, isStandalone, doseText } from "../features/reminders.js";
 import { prettyDate, toast } from "../util.js";
 export function notifications(el) {
@@ -16,6 +17,9 @@ export function notifications(el) {
 }
 export function more(el) {
   const items = NAV.filter(n => !["home", "calculator", "planner", "research"].includes(n.id)).concat([{ id: "notifications", path: "/notifications", label: "Notifications", icon: "bell" }, { id: "settings", path: "/settings", label: "Settings & backup", icon: "gear" }, { id: "about", path: "/about", label: "About", icon: "info" }]);
+  const au = auth.get();
+  if (au.user) items.unshift({ id: "account", path: "/account", label: "Account", icon: "shield" });
+  if (au.admin) items.unshift({ id: "admin", path: "/admin", label: "Admin approvals" + (au.pending ? " (" + au.pending + " pending)" : ""), icon: "gear" });
   el.innerHTML = `<div class="page-head"><div><div class="eyebrow">More</div><h1 class="h2" style="margin-top:8px">All <span class="glow-text">tools</span></h1></div></div>
   <div class="grid g2 stagger">${items.map(n => '<a class="card hover" href="#' + n.path + '" style="display:flex;gap:12px;align-items:center;padding:14px">' + ico(n.icon) + '<h3 class="h3" style="flex:1;font-size:15px">' + esc(n.label) + '</h3>' + '</a>').join("")}</div>`;
 }
