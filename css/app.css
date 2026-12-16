@@ -358,3 +358,8 @@ details[open] summary::before{content:"▾ "}
 .lh-art{display:none}
 @media(min-width:900px){.lh-art{display:block;position:absolute;right:6%;top:50%;width:300px;transform:translateY(-50%);z-index:0;filter:drop-shadow(0 0 60px rgba(30,144,255,.55));animation:floaty 7s ease-in-out infinite}.lh-title,.lh-body,.lh-close,.lh-cta{max-width:62%}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.bg-grid{transform:none}}
+
+/* step cards without numbers (full width) */
+.stepcards{grid-template-columns:1fr}
+.stepcard .stepbody{flex:1;min-width:0;position:relative;z-index:1}
+.stepcard .h3::before{content:"";display:inline-block;width:14px;height:3px;border-radius:2px;background:var(--red);box-shadow:0 0 8px var(--red);margin-right:8px;vertical-align:middle}

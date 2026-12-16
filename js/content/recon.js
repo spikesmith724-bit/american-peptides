@@ -34,7 +34,7 @@ export const FAQ = [
 ];
 export const RECON_NOTE = "General educational information only. Not medical advice. Follow the supplier's instructions and talk to a licensed professional about any health decision.";
 
-export const stepCards = (steps, big = true) => '<div class="stepcards stagger">' + steps.map((s, i) => `<div class="stepcard${big ? "" : " sm"}"><div class="stepnum">${String(i + 1).padStart(2, "0")}</div><div><h3 class="h3">${esc(s.t)}</h3><p>${s.d}</p></div></div>`).join("") + '</div>';
+export const stepCards = (steps, big = true) => '<div class="stepcards stagger">' + steps.map((s, i) => `<div class="stepcard${big ? "" : " sm"}"><div class="stepbody"><h3 class="h3">${esc(s.t)}</h3><p>${s.d}</p></div></div>`).join("") + '</div>';
 export const faqHTML = (items = FAQ) => '<div class="faq">' + items.map(f => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("") + '</div>';
 export const mathCTA = '<a class="btn primary" href="#/calculator?mg=5&water=2&dose=250&unit=mcg">' + icon("calc") + ' Open calculator with 5 mg · 2 mL · 250 mcg</a>';
 
