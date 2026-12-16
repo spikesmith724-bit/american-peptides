@@ -86,6 +86,11 @@ export function render(el) {
     el.insertAdjacentHTML("beforeend", '<section class="gate-page" id="gateHome" style="margin-top:22px"></section><p class="muted small" style="margin-top:22px;text-align:center">' + esc(DISCLAIMER) + '</p>');
     mountGate($("#gateHome", el)); return;
   }
+  const au = auth.get(); // approved members from before $cashtags were required: a reminder, never a lock
+  if (au.user && au.profile && au.profile.status === "approved" && !au.profile.cashtag && !au.admin && !au.offline) {
+    const t = $("#today", el);
+    if (t) t.insertAdjacentHTML("beforebegin", '<a class="cashtag-banner" href="#/account"><b>Add your Cash App $cashtag</b><span>Link the $cashtag you paid from to your account.</span></a>');
+  }
   drawToday($("#today", el));
 }
 function drawToday(box) {

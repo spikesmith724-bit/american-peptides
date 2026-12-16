@@ -1,6 +1,6 @@
 // Admin: approve or deny people who paid the one-time unlock
 import { $, $$, esc, icon, ico, toast } from "../util.js";
-import { auth, listProfiles, setStatus, refreshPending, signOut } from "../auth.js";
+import { auth, listProfiles, setStatus, refreshPending, signOut, saveCashtag, normalizeCashtag, CASHTAG_HELP } from "../auth.js";
 import { batched } from "../features/batch.js";
 import { priceLabel, CASHTAG } from "../config.js";
 
@@ -8,17 +8,19 @@ const TABS = [["pending", "Pending"], ["approved", "Approved"], ["denied", "Deni
 export function render(el, _p, query) {
   if (!auth.get().admin) { location.hash = "#/"; return; }
   let tab = TABS.some(t => t[0] === query.tab) ? query.tab : "pending", q = "", rows = [], alive = true;
-  el.innerHTML = '<div class="page-head"><div><div class="eyebrow">Admin</div><h1 class="h2" style="margin-top:8px">Member <span class="glow-text">approvals</span></h1><p class="sub">Match each Cash App payment (' + esc(priceLabel()) + ' to ' + esc(CASHTAG) + ') to the account email in the note, then approve.</p></div><button class="btn sm" id="aRef">' + icon("clock") + ' Refresh</button></div>'
+  el.innerHTML = '<div class="page-head"><div><div class="eyebrow">Admin</div><h1 class="h2" style="margin-top:8px">Member <span class="glow-text">approvals</span></h1><p class="sub">Match each Cash App payment (' + esc(priceLabel()) + ' to ' + esc(CASHTAG) + ') by the sender\'s $cashtag and the account email in the note, then approve.</p></div><button class="btn sm" id="aRef">' + icon("clock") + ' Refresh</button></div>'
     + '<div class="tabs" role="tablist">' + TABS.map(([id, l]) => '<button role="tab" data-t="' + id + '" class="' + (id === tab ? "on" : "") + '">' + l + (id === "pending" ? ' <span class="badge" id="aBadge"' + (auth.get().pending ? "" : " hidden") + '>' + auth.get().pending + '</span>' : '') + '</button>').join("") + '</div>'
-    + '<input class="in" id="aQ" placeholder="Search email, name or note…" style="margin-bottom:12px"><div class="muted small" id="aCount" style="margin-bottom:8px"></div><div class="list" id="aList"></div>';
+    + '<input class="in" id="aQ" placeholder="Search email, name, $cashtag or note…" style="margin-bottom:12px"><div class="muted small" id="aCount" style="margin-bottom:8px"></div><div class="list" id="aList"></div>';
   const when = (d) => d ? new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-  const row = (p) => '<div class="item admin-row" style="align-items:flex-start">' + ico(tab === "approved" ? "check" : tab === "denied" ? "x" : "clock", tab === "pending") + '<div class="grow"><div class="t" style="word-break:break-all">' + esc(p.email) + '</div>'
-    + '<div class="s">' + (p.name ? esc(p.name) + ' · ' : '') + 'Signed up ' + when(p.created_at) + (p.approved_at ? ' · approved ' + when(p.approved_at) : '') + '</div>'
+  const row = (p) => '<div class="item admin-row" style="align-items:flex-start">' + ico(tab === "approved" ? "check" : tab === "denied" ? "x" : "clock", tab === "pending") + '<div class="grow"><div class="t">' + esc(p.name || "No name given") + '</div>'
+    + '<div class="s" style="word-break:break-all">' + esc(p.email) + '</div>'
+    + '<div class="cashtag-chip' + (p.cashtag ? '' : ' missing') + '"><span>Cash App</span><b>' + (p.cashtag ? esc(p.cashtag) : 'No $cashtag yet') + '</b></div>'
+    + '<div class="s">Signed up ' + when(p.created_at) + (p.approved_at ? ' · approved ' + when(p.approved_at) : '') + '</div>'
     + '<div class="s pay-note">' + (p.payment_note ? 'Payment note: <b>' + esc(p.payment_note) + '</b>' : '<span class="muted">No payment note yet</span>') + '</div>'
     + '<div class="row" style="margin-top:10px">' + (tab === "pending" ? '<button class="btn sm primary" data-a="approved" data-id="' + p.id + '">' + icon("check") + ' Approve</button><button class="btn sm redbtn" data-a="denied" data-id="' + p.id + '">' + icon("x") + ' Deny</button>'
       : tab === "approved" ? '<button class="btn sm ghost" data-a="pending" data-id="' + p.id + '">Undo approve</button><button class="btn sm ghost" data-a="denied" data-id="' + p.id + '">Deny</button>'
       : '<button class="btn sm ghost" data-a="pending" data-id="' + p.id + '">Undo deny</button><button class="btn sm primary" data-a="approved" data-id="' + p.id + '">Approve</button>') + '</div></div></div>';
-  const draw = () => { const f = rows.filter(p => !q || (p.email + " " + (p.name || "") + " " + (p.payment_note || "")).toLowerCase().includes(q));
+  const draw = () => { const f = rows.filter(p => !q || (p.email + " " + (p.name || "") + " " + (p.cashtag || "") + " " + (p.payment_note || "")).toLowerCase().includes(q));
     $("#aCount", el).textContent = f.length + " " + TABS.find(t => t[0] === tab)[1].toLowerCase();
     batched($("#aList", el), f, row, { empty: '<div class="empty">' + (tab === "pending" ? "No one is waiting. New sign-ups show up here." : "Nobody here yet.") + '</div>' }); };
   const load = async () => { $("#aList", el).innerHTML = '<div class="empty">Loading…</div>'; try { rows = await listProfiles(tab); if (alive) draw(); } catch (e) { $("#aList", el).innerHTML = '<div class="empty">Couldn\'t load: ' + esc(e.message) + '</div>'; } refreshPending(); };
@@ -42,7 +44,28 @@ export function account(el) {
     + '<div class="grid g2" style="align-items:start"><div class="card"><div class="card-title">' + ico("shield") + '<div><h3 class="h3">Access</h3><div class="muted small">' + (s.profile && s.profile.status === "approved" ? "Unlocked · one-time payment received" : esc((s.profile && s.profile.status) || "unknown")) + (s.offline ? " · offline" : "") + '</div></div></div>'
     + (s.admin ? '<a class="btn primary block" href="#/admin">' + icon("gear") + ' Admin approvals' + (s.pending ? ' <span class="badge">' + s.pending + '</span>' : '') + '</a>' : '')
     + '<a class="btn block" href="#/settings" style="margin-top:10px">' + icon("gear") + ' Settings & backup</a>'
+    + (s.profile && !s.admin ? '<div class="cashtag-acct" id="acTag"></div>' : '')
     + '<button class="btn ghost block" id="acOut" style="margin-top:10px">Sign out</button></div>'
     + '<div class="card"><h3 class="h3">Your data</h3><p class="muted small">Your vials, doses, reminders and check-ins stay on this device. Your account only controls access. Use Settings to back up.</p></div></div>';
   $("#acOut", el).onclick = async () => { await signOut(); location.hash = "#/"; };
+  if ($("#acTag", el)) drawAcctTag($("#acTag", el), false);
+}
+
+// Account page: show / add / change the member's own Cash App $cashtag (approved members are never locked out)
+function drawAcctTag(box, editing) {
+  const cur = (auth.get().profile || {}).cashtag || "";
+  if (!editing && cur) {
+    box.innerHTML = '<div class="f" style="margin-top:14px">Cash App $cashtag</div><div class="cashtag-chip"><span>Cash App</span><b>' + esc(cur) + '</b></div><button class="btn sm ghost" id="acTagEdit" style="margin-top:8px">Change</button>';
+    $("#acTagEdit", box).onclick = () => drawAcctTag(box, true);
+    return;
+  }
+  box.innerHTML = (cur ? '' : '<div class="cashtag-ask"><b>Add your Cash App $cashtag</b><div class="muted small">Add the $cashtag you paid from so your account is linked to your payment.</div></div>')
+    + '<label class="f" for="acTagIn">Cash App $cashtag</label><input class="in" id="acTagIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="$YourCashtag" value="' + esc(cur) + '">'
+    + '<div class="row" style="margin-top:8px"><button class="btn sm primary" id="acTagSave">' + icon("check") + ' Save</button>' + (cur ? '<button class="btn sm ghost" id="acTagCancel">Cancel</button>' : '') + '</div>'
+    + '<div class="gate-msg" id="acTagMsg" role="alert"></div>';
+  $("#acTagSave", box).onclick = async (e) => { const v = $("#acTagIn", box).value, m = $("#acTagMsg", box);
+    if (!normalizeCashtag(v)) { m.textContent = v.trim() ? "That doesn't look like a Cash App $cashtag. " + CASHTAG_HELP : CASHTAG_HELP; m.className = "gate-msg bad"; return; }
+    e.currentTarget.disabled = true;
+    try { await saveCashtag(v, true); toast("Cash App $cashtag saved ✔"); drawAcctTag(box, false); } catch (x) { m.textContent = x.message; m.className = "gate-msg bad"; e.currentTarget.disabled = false; } };
+  const c = $("#acTagCancel", box); if (c) c.onclick = () => drawAcctTag(box, false);
 }

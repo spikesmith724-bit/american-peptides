@@ -1,7 +1,7 @@
 // Sign in / sign up / locked (pending) / denied / set-new-password screens
 import qrcode from "qrcode-generator";
 import { $, esc, icon, toast } from "../util.js";
-import { auth, signIn, signUp, sendReset, setNewPassword, signOut, savePaymentNote, refreshStatus } from "../auth.js";
+import { auth, signIn, signUp, sendReset, setNewPassword, signOut, savePaymentNote, saveCashtag, normalizeCashtag, CASHTAG_HELP, refreshStatus } from "../auth.js";
 import { APP_PRICE, CASHTAG, CASHTAG_NAME, priceLabel, cashUrl } from "../config.js";
 
 export function qrSVG(text) {
@@ -32,6 +32,7 @@ function authForm(el, mode, compact) {
     + (reset ? '' : '<div class="seg gate-seg"><button data-m="in" class="' + (!up ? "on" : "") + '">Sign in</button><button data-m="up" class="' + (up ? "on" : "") + '">Create account</button></div>')
     + '<form id="gForm" autocomplete="on" novalidate>'
     + (up ? '<label class="f" for="gName">Name</label><input class="in" id="gName" autocomplete="name" placeholder="Your name">' : '')
+    + (up ? '<label class="f" for="gTag">Cash App $cashtag <span class="req">required</span></label><input class="in" id="gTag" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="$YourCashtag" required aria-describedby="gTagHelp"><div class="field-help" id="gTagHelp">The $cashtag you\'ll pay the ' + esc(priceLabel()) + ' from, so we can match your payment to this account.</div>' : '')
     + '<label class="f" for="gEmail">Email</label><input class="in" id="gEmail" type="email" autocomplete="email" inputmode="email" placeholder="you@email.com">'
     + (reset ? '' : '<label class="f" for="gPw">Password</label><input class="in" id="gPw" type="password" autocomplete="' + (up ? "new-password" : "current-password") + '" placeholder="' + (up ? "At least 8 characters" : "Password") + '">')
     + '<div class="gate-msg" id="gMsg" role="alert"></div>'
@@ -42,11 +43,13 @@ function authForm(el, mode, compact) {
   $("#gForm", el).onsubmit = async (e) => {
     e.preventDefault(); const btn = $("#gGo", el), email = $("#gEmail", el).value.trim(), pw = reset ? "" : $("#gPw", el).value;
     if (!/^\S+@\S+\.\S+$/.test(email)) return msg("Enter a valid email.");
+    const tag = up ? normalizeCashtag($("#gTag", el).value) : null;
+    if (up && !tag) { msg($("#gTag", el).value.trim() ? "That doesn't look like a Cash App $cashtag. " + CASHTAG_HELP : "Your Cash App $cashtag is required. " + CASHTAG_HELP); $("#gTag", el).focus(); return; }
     if (!reset && pw.length < (up ? 8 : 1)) return msg(up ? "Use at least 8 characters for your password." : "Enter your password.");
     btn.disabled = true; msg("");
     try {
       if (reset) { await sendReset(email); msg("If that email has an account, a reset link is on its way.", true); }
-      else if (up) { const r = await signUp($("#gName", el).value, email, pw); if (r.confirm) msg("Check your email to confirm your account, then sign in.", true); }
+      else if (up) { const r = await signUp($("#gName", el).value, email, pw, tag); if (r.confirm) msg("Check your email to confirm your account, then sign in.", true); }
       else await signIn(email, pw);
     } catch (x) { msg(err(x)); }
     btn.disabled = false;
@@ -55,21 +58,48 @@ function authForm(el, mode, compact) {
 
 function locked(el) {
   const s = auth.get(), p = s.profile || {}, email = s.user.email, url = cashUrl();
+  const tag = p.cashtag || "";
+  let editing = !tag;
   el.innerHTML = card(
     '<div class="lock-badge">' + icon("shield") + ' Account pending</div>'
     + '<h2 class="h2 gate-title">Unlock <span class="glow-text">American Peptides</span></h2>'
     + '<p class="muted gate-sub">One-time payment. No subscription. Once ' + esc(CASHTAG_NAME) + ' confirms it, your account unlocks for good.</p>'
     + '<div class="pay-box"><div class="pay-price">' + esc(priceLabel()) + '<small>one-time</small></div><div class="pay-tag">' + esc(CASHTAG) + '<span>' + esc(CASHTAG_NAME) + '</span></div></div>'
+    + '<div class="who-box" id="gWho"></div>'
     + '<a class="btn primary block cash-btn" id="gPay" href="' + esc(url) + '" target="_blank" rel="noopener">' + icon("ext") + ' Pay with Cash App</a>'
     + '<div class="note-email">In the Cash App note, put your account email:<b>' + esc(email) + '</b></div>'
     + '<div class="qr-wrap"><div class="qr-box">' + qrSVG(url) + '</div><div class="muted small">On a computer? Scan with your phone camera to open Cash App.</div></div>'
-    + '<label class="f" for="gNote">Payment sent</label><input class="in" id="gNote" maxlength="200" placeholder="Your Cash App name or the note you used" value="' + esc(p.payment_note || "") + '">'
+    + '<label class="f" for="gNote">Payment sent</label><input class="in" id="gNote" maxlength="200" placeholder="Anything that helps us find your payment" value="' + esc(p.payment_note || "") + '">'
     + '<button class="btn block" id="gSave" style="margin-top:10px">' + icon("check") + ' I sent it · save</button>'
     + '<div class="gate-msg" id="gMsg" role="status">' + (p.payment_note ? "Saved: we'll match your payment and unlock your account." : "") + '</div>'
     + '<div class="row gate-row"><button class="btn sm" id="gRef">' + icon("clock") + ' Refresh status</button><button class="btn sm ghost" id="gOut">Sign out</button></div>'
     + '<p class="muted small" style="text-align:center;margin:12px 0 0">Signed in as ' + esc(email) + '</p>');
   const msg = (t, ok) => { const m = $("#gMsg", el); m.textContent = t; m.className = "gate-msg" + (ok ? " ok" : t ? " bad" : ""); };
-  $("#gSave", el).onclick = async () => { const v = $("#gNote", el).value.trim(); if (!v) return msg("Type your Cash App name or note first."); try { await savePaymentNote(v); msg("Saved: we'll match your payment and unlock your account.", true); } catch (x) { msg(err(x)); } };
+  const who = () => {
+    const cur = (auth.get().profile || {}).cashtag || "";
+    const box = $("#gWho", el);
+    if (editing) {
+      box.innerHTML = '<div class="who-title">' + (cur ? "Change your Cash App $cashtag" : "Add your Cash App $cashtag") + '</div>'
+        + (cur ? "" : '<p class="muted small" style="margin:4px 0 8px">We need the $cashtag you pay from so we can match your payment to this account.</p>')
+        + '<label class="f" for="gMyTag">Cash App $cashtag</label><input class="in" id="gMyTag" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="$YourCashtag" value="' + esc(cur) + '">'
+        + '<div class="row" style="margin-top:8px"><button class="btn sm primary" id="gTagSave">' + icon("check") + ' Save $cashtag</button>' + (cur ? '<button class="btn sm ghost" id="gTagCancel">Cancel</button>' : '') + '</div>'
+        + '<div class="gate-msg" id="gTagMsg" role="alert"></div>';
+      const tm = (t) => { const m = $("#gTagMsg", el); m.textContent = t; m.className = "gate-msg" + (t ? " bad" : ""); };
+      $("#gTagSave", el).onclick = async (e) => { const v = $("#gMyTag", el).value; if (!normalizeCashtag(v)) return tm(v.trim() ? "That doesn't look like a Cash App $cashtag. " + CASHTAG_HELP : CASHTAG_HELP);
+        e.currentTarget.disabled = true; try { await saveCashtag(v, true); editing = false; who(); msg("Cash App $cashtag saved.", true); } catch (x) { tm(err(x)); e.currentTarget.disabled = false; } };
+      const c = $("#gTagCancel", el); if (c) c.onclick = () => { editing = false; who(); };
+    } else {
+      box.innerHTML = '<div class="who-title">Pay ' + esc(priceLabel()) + ' from your Cash App</div>'
+        + '<div class="who-grid"><div><span>Your $cashtag</span><b class="who-tag">' + esc(cur) + '</b></div><div><span>Your email</span><b>' + esc(email) + '</b></div></div>'
+        + '<p class="muted small" style="margin:8px 0 0">Send the payment from <b>' + esc(cur) + '</b> and put <b>' + esc(email) + '</b> in the Cash App note.</p>'
+        + '<button class="btn sm ghost" id="gTagEdit" style="margin-top:8px">Change $cashtag</button>';
+      $("#gTagEdit", el).onclick = () => { editing = true; who(); };
+    }
+  };
+  who();
+  $("#gSave", el).onclick = async () => {
+    if (!(auth.get().profile || {}).cashtag) { editing = true; who(); const m = $("#gTagMsg", el); m.textContent = "Add your Cash App $cashtag before saving your payment."; m.className = "gate-msg bad"; $("#gMyTag", el).focus(); return; }
+    const v = $("#gNote", el).value.trim(); if (!v) return msg("Type a short note first, like when you sent it."); try { await savePaymentNote(v); msg("Saved: we'll match your payment and unlock your account.", true); } catch (x) { msg(err(x)); } };
   $("#gRef", el).onclick = async () => { try { await refreshStatus(false); const st = auth.get().profile; if (st && st.status === "pending") { msg("Still pending. Approval is done by hand, usually the same day.", true); } } catch (x) { msg(err(x)); } };
   $("#gOut", el).onclick = () => signOut();
 }

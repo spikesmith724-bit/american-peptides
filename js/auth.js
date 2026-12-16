@@ -82,11 +82,29 @@ export async function signIn(email, password) {
   if (error) throw error;
   st.user = data.user; st.recovery = false; await loadProfile(); emit();
 }
-export async function signUp(name, email, password) {
-  const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { data: { name: name.trim() }, emailRedirectTo: location.origin + location.pathname } });
+// Cash App $cashtag: trim, add a leading $ if missing, then 1-20 letters, numbers, - or _
+export function normalizeCashtag(v) {
+  const x = String(v || "").trim().replace(/^\$+/, "").trim();
+  return /^[A-Za-z0-9_-]{1,20}$/.test(x) ? "$" + x : null;
+}
+export const CASHTAG_HELP = "Enter your Cash App $cashtag: 1 to 20 letters, numbers, - or _ (for example $YourName).";
+export async function signUp(name, email, password, cashtag) {
+  const tag = normalizeCashtag(cashtag);
+  const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { data: { name: name.trim(), cashtag: tag || "" }, emailRedirectTo: location.origin + location.pathname } });
   if (error) throw error;
   if (!data.session) return { confirm: true };
-  st.user = data.user; await loadProfile(); emit(); return { confirm: false };
+  st.user = data.user; await loadProfile();
+  if (tag && st.profile && st.profile.cashtag !== tag) { try { await saveCashtag(tag, true); } catch (e) { console.warn("cashtag", e); } }
+  emit(); return { confirm: false };
+}
+export async function saveCashtag(cashtag, quiet) {
+  const tag = normalizeCashtag(cashtag);
+  if (!tag) throw new Error(CASHTAG_HELP);
+  const { error } = await (await db()).from("profiles").update({ cashtag: tag }).eq("id", st.user.id);
+  if (error) throw error;
+  st.profile = { ...st.profile, cashtag: tag };
+  if (!quiet) emit();
+  return tag;
 }
 export async function sendReset(email) {
   const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin + location.pathname });
