@@ -121,7 +121,31 @@ export async function savePaymentNote(note) {
   if (error) throw error;
   st.profile = { ...st.profile, payment_note: note }; cacheSave();
 }
+/* ---------- promo codes ---------- */
+export async function redeemPromo(code) {
+  const { data, error } = await (await db()).rpc("redeem_promo", { p_code: String(code || "") });
+  if (error) throw error;
+  return data || { ok: false, error: "That code isn't valid." };
+}
 /* ---------- admin ---------- */
+export async function listPromoCodes() {
+  const { data, error } = await (await db()).from("promo_codes").select("*").order("created_at", { ascending: true });
+  if (error) throw error; return data || [];
+}
+export async function addPromoCode(code, maxUses) {
+  const c = String(code || "").trim().toUpperCase();
+  if (!/^[A-Z0-9_-]{2,32}$/.test(c)) throw new Error("Use 2 to 32 letters, numbers, - or _ for the code.");
+  const row = { code: c };
+  if (maxUses) { const n = parseInt(maxUses, 10); if (!(n > 0)) throw new Error("Max uses must be a whole number above 0, or blank for unlimited."); row.max_uses = n; }
+  const { error } = await (await db()).from("promo_codes").insert(row);
+  if (error) throw /duplicate|unique/i.test(error.message) ? new Error("That code already exists.") : error;
+  return c;
+}
+export async function setPromoActive(code, active) {
+  const { error } = await (await db()).from("promo_codes").update({ active }).eq("code", code);
+  if (error) throw error;
+}
+
 export async function listProfiles(status) {
   const { data, error } = await (await db()).from("profiles").select("*").eq("status", status).order("created_at", { ascending: status === "pending" });
   if (error) throw error; return data || [];

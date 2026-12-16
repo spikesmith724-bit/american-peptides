@@ -1,6 +1,6 @@
 // Admin: approve or deny people who paid the one-time unlock
 import { $, $$, esc, icon, ico, toast } from "../util.js";
-import { auth, listProfiles, setStatus, refreshPending, signOut, saveCashtag, normalizeCashtag, CASHTAG_HELP } from "../auth.js";
+import { auth, listProfiles, setStatus, refreshPending, signOut, saveCashtag, normalizeCashtag, CASHTAG_HELP, listPromoCodes, addPromoCode, setPromoActive } from "../auth.js";
 import { batched } from "../features/batch.js";
 import { priceLabel, CASHTAG } from "../config.js";
 
@@ -10,7 +10,24 @@ export function render(el, _p, query) {
   let tab = TABS.some(t => t[0] === query.tab) ? query.tab : "pending", q = "", rows = [], alive = true;
   el.innerHTML = '<div class="page-head"><div><div class="eyebrow">Admin</div><h1 class="h2" style="margin-top:8px">Member <span class="glow-text">approvals</span></h1><p class="sub">Match each Cash App payment (' + esc(priceLabel()) + ' to ' + esc(CASHTAG) + ') by the sender\'s $cashtag and the account email in the note, then approve.</p></div><button class="btn sm" id="aRef">' + icon("clock") + ' Refresh</button></div>'
     + '<div class="tabs" role="tablist">' + TABS.map(([id, l]) => '<button role="tab" data-t="' + id + '" class="' + (id === tab ? "on" : "") + '">' + l + (id === "pending" ? ' <span class="badge" id="aBadge"' + (auth.get().pending ? "" : " hidden") + '>' + auth.get().pending + '</span>' : '') + '</button>').join("") + '</div>'
-    + '<input class="in" id="aQ" placeholder="Search email, name, $cashtag or note…" style="margin-bottom:12px"><div class="muted small" id="aCount" style="margin-bottom:8px"></div><div class="list" id="aList"></div>';
+    + '<input class="in" id="aQ" placeholder="Search email, name, $cashtag or note…" style="margin-bottom:12px"><div class="muted small" id="aCount" style="margin-bottom:8px"></div><div class="list" id="aList"></div>'
+    + '<section class="card promo-admin" id="aPromo" style="margin-top:22px"><h3 class="h3">Promo codes</h3><p class="muted small">A promo code unlocks the app without the Cash App payment. Turn a code off to stop it working.</p><div id="aPromoList" class="list"><div class="empty">Loading…</div></div>'
+    + '<form id="aPromoForm" class="promo-add" novalidate><div><label class="f" for="aPromoCode">New code</label><input class="in" id="aPromoCode" autocomplete="off" autocapitalize="characters" maxlength="32" placeholder="e.g. FRIENDS"></div><div><label class="f" for="aPromoMax">Max uses (optional)</label><input class="in" id="aPromoMax" type="number" inputmode="numeric" min="1" placeholder="Unlimited"></div><button class="btn primary" type="submit">' + icon("check") + ' Add code</button></form><div class="gate-msg" id="aPromoMsg" role="status"></div></section>';
+  const drawPromos = async () => {
+    const box = $("#aPromoList", el); if (!box) return;
+    try {
+      const codes = await listPromoCodes();
+      box.innerHTML = codes.length ? codes.map(c => '<div class="item promo-code-row"><div class="grow"><div class="t promo-code">' + esc(c.code) + '</div><div class="s">' + c.uses + ' used · ' + (c.max_uses == null ? 'unlimited' : 'max ' + c.max_uses) + (c.note ? ' · ' + esc(c.note) : '') + '</div></div>'
+        + '<label class="toggle"><input type="checkbox" data-promo="' + esc(c.code) + '"' + (c.active ? ' checked' : '') + ' aria-label="' + esc(c.code) + ' active"><span>' + (c.active ? 'On' : 'Off') + '</span></label></div>').join("") : '<div class="empty">No promo codes yet.</div>';
+    } catch (e) { box.innerHTML = '<div class="empty">Couldn\'t load promo codes: ' + esc(e.message) + '</div>'; }
+  };
+  $("#aPromoList", el).onchange = async (e) => { const t = e.target.closest("[data-promo]"); if (!t) return; t.disabled = true;
+    try { await setPromoActive(t.dataset.promo, t.checked); toast(t.dataset.promo + (t.checked ? " is on" : " is off")); } catch (x) { toast("Failed: " + x.message); }
+    drawPromos(); };
+  $("#aPromoForm", el).onsubmit = async (e) => { e.preventDefault(); const m = $("#aPromoMsg", el);
+    try { const c = await addPromoCode($("#aPromoCode", el).value, $("#aPromoMax", el).value.trim()); m.textContent = "Added " + c + "."; m.className = "gate-msg ok"; $("#aPromoCode", el).value = ""; $("#aPromoMax", el).value = ""; drawPromos(); }
+    catch (x) { m.textContent = x.message; m.className = "gate-msg bad"; } };
+  drawPromos();
   const when = (d) => d ? new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
   const row = (p) => '<div class="item admin-row" style="align-items:flex-start">' + ico(tab === "approved" ? "check" : tab === "denied" ? "x" : "clock", tab === "pending") + '<div class="grow"><div class="t">' + esc(p.name || "No name given") + '</div>'
     + '<div class="s" style="word-break:break-all">' + esc(p.email) + '</div>'

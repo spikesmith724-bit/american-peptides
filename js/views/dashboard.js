@@ -91,6 +91,7 @@ export function render(el) {
     const t = $("#today", el);
     if (t) t.insertAdjacentHTML("beforebegin", '<a class="cashtag-banner" href="#/account"><b>Add your Cash App $cashtag</b><span>Link the $cashtag you paid from to your account.</span></a>');
   }
+  try { const pc = sessionStorage.getItem("ap.promoOk"); if (pc) { sessionStorage.removeItem("ap.promoOk"); setTimeout(() => toast("Promo code accepted ✔ Welcome to American Peptides!"), 400); } } catch {}
   drawToday($("#today", el));
 }
 function drawToday(box) {

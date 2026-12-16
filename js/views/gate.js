@@ -1,7 +1,7 @@
 // Sign in / sign up / locked (pending) / denied / set-new-password screens
 import qrcode from "qrcode-generator";
 import { $, esc, icon, toast } from "../util.js";
-import { auth, signIn, signUp, sendReset, setNewPassword, signOut, savePaymentNote, saveCashtag, normalizeCashtag, CASHTAG_HELP, refreshStatus } from "../auth.js";
+import { auth, signIn, signUp, sendReset, setNewPassword, signOut, savePaymentNote, redeemPromo, saveCashtag, normalizeCashtag, CASHTAG_HELP, refreshStatus } from "../auth.js";
 import { APP_PRICE, CASHTAG, CASHTAG_NAME, priceLabel, cashUrl } from "../config.js";
 
 export function qrSVG(text) {
@@ -72,6 +72,7 @@ function locked(el) {
     + '<label class="f" for="gNote">Payment sent</label><input class="in" id="gNote" maxlength="200" placeholder="Anything that helps us find your payment" value="' + esc(p.payment_note || "") + '">'
     + '<button class="btn block" id="gSave" style="margin-top:10px">' + icon("check") + ' I sent it · save</button>'
     + '<div class="gate-msg" id="gMsg" role="status">' + (p.payment_note ? "Saved: we'll match your payment and unlock your account." : "") + '</div>'
+    + '<div class="promo-box"><label class="f" for="gPromo">Have a promo code?</label><div class="promo-row"><input class="in" id="gPromo" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="32" placeholder="Enter code"><button class="btn" id="gPromoGo" type="button">Apply</button></div><div class="gate-msg" id="gPromoMsg" role="status"></div></div>'
     + '<div class="row gate-row"><button class="btn sm" id="gRef">' + icon("clock") + ' Refresh status</button><button class="btn sm ghost" id="gOut">Sign out</button></div>'
     + '<p class="muted small" style="text-align:center;margin:12px 0 0">Signed in as ' + esc(email) + '</p>');
   const msg = (t, ok) => { const m = $("#gMsg", el); m.textContent = t; m.className = "gate-msg" + (ok ? " ok" : t ? " bad" : ""); };
@@ -100,6 +101,22 @@ function locked(el) {
   $("#gSave", el).onclick = async () => {
     if (!(auth.get().profile || {}).cashtag) { editing = true; who(); const m = $("#gTagMsg", el); m.textContent = "Add your Cash App $cashtag before saving your payment."; m.className = "gate-msg bad"; $("#gMyTag", el).focus(); return; }
     const v = $("#gNote", el).value.trim(); if (!v) return msg("Type a short note first, like when you sent it."); try { await savePaymentNote(v); msg("Saved: we'll match your payment and unlock your account.", true); } catch (x) { msg(err(x)); } };
+  const applyPromo = async () => {
+    const inp = $("#gPromo", el), btn = $("#gPromoGo", el), pm = $("#gPromoMsg", el);
+    const setPm = (t, ok) => { pm.textContent = t; pm.className = "gate-msg" + (ok ? " ok promo-ok" : t ? " bad" : ""); };
+    if (!inp.value.trim()) { setPm("Enter your promo code."); inp.focus(); return; }
+    btn.disabled = true; setPm("");
+    try {
+      const r = await redeemPromo(inp.value);
+      if (r && r.ok) {
+        setPm("Promo code accepted ✔ Your app is unlocked!", true);
+        try { sessionStorage.setItem("ap.promoOk", r.code || "1"); } catch {}
+        setTimeout(() => refreshStatus(false).catch(() => {}), 900);
+      } else { setPm((r && r.error) || "That code isn't valid."); btn.disabled = false; }
+    } catch (x) { setPm(err(x)); btn.disabled = false; }
+  };
+  $("#gPromoGo", el).onclick = applyPromo;
+  $("#gPromo", el).onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); applyPromo(); } };
   $("#gRef", el).onclick = async () => { try { await refreshStatus(false); const st = auth.get().profile; if (st && st.status === "pending") { msg("Still pending. Approval is done by hand, usually the same day.", true); } } catch (x) { msg(err(x)); } };
   $("#gOut", el).onclick = () => signOut();
 }
