@@ -1,0 +1,17 @@
+{
+  "_readme": "Edit this file to add real vendors. Every entry below is an EXAMPLE PLACEHOLDER, not a real business or endorsement. Fields: id, name, tagline, example (true = placeholder), minOrder, payment[], shipping, website, products[{name, size, price, inStock}], coas[{name, url}], notes.",
+  "vendors": [
+    { "id": "example-alpha", "name": "Example Vendor Alpha", "tagline": "Placeholder listing — replace with real data", "example": true,
+      "minOrder": "1 vial", "payment": ["Card", "Zelle"], "shipping": "Ships in 1–2 business days (example)", "website": "",
+      "products": [ { "name": "BPC-157", "size": "5 mg", "price": 0, "inStock": true }, { "name": "BPC-157", "size": "10 mg", "price": 0, "inStock": true }, { "name": "TB-500", "size": "10 mg", "price": 0, "inStock": true }, { "name": "GHK-Cu", "size": "50 mg", "price": 0, "inStock": false } ],
+      "coas": [ { "name": "Example COA (placeholder)", "url": "" } ], "notes": "Example data only." },
+    { "id": "example-bravo", "name": "Example Vendor Bravo", "tagline": "Placeholder listing — replace with real data", "example": true,
+      "minOrder": "$100 (example)", "payment": ["Cash App", "Venmo"], "shipping": "Flat rate (example)", "website": "",
+      "products": [ { "name": "CJC-1295", "size": "5 mg", "price": 0, "inStock": true }, { "name": "Ipamorelin", "size": "5 mg", "price": 0, "inStock": true }, { "name": "Tesamorelin", "size": "10 mg", "price": 0, "inStock": true } ],
+      "coas": [], "notes": "Example data only." },
+    { "id": "example-charlie", "name": "Example Vendor Charlie", "tagline": "Placeholder listing — replace with real data", "example": true,
+      "minOrder": "3 vials (example)", "payment": ["Card", "Crypto"], "shipping": "2–4 business days (example)", "website": "",
+      "products": [ { "name": "Semax", "size": "10 mg", "price": 0, "inStock": true }, { "name": "Selank", "size": "10 mg", "price": 0, "inStock": true }, { "name": "MOTS-c", "size": "10 mg", "price": 0, "inStock": true }, { "name": "KPV", "size": "10 mg", "price": 0, "inStock": true } ],
+      "coas": [ { "name": "Example COA (placeholder)", "url": "" } ], "notes": "Example data only." }
+  ]
+}

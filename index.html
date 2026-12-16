@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>American Peptides</title>
+<meta name="description" content="American Peptides — research calculator, stack planner, vial vault and education hub. For research and educational purposes; not medical advice.">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AmPeptides">
+<meta property="og:title" content="American Peptides">
+<meta property="og:description" content="Peptide research calculator, stack planner & education hub.">
+<meta property="og:image" content="https://spikesmith724-bit.github.io/american-peptides/icons/og.png">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css?v=1">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="bg-grid" aria-hidden="true"></div>
+<div class="bg-glow" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="#/" aria-label="American Peptides home">
+    <img src="icons/logo-mark.svg" alt="" width="34" height="34">
+    <span class="wordmark"><b>AMERICAN</b><i>PEPTIDES</i></span>
+  </a>
+  <nav class="topnav" id="topnav" aria-label="Main"></nav>
+  <div class="top-actions">
+    <button class="icon-btn" id="searchBtn" aria-label="Search (Ctrl+K)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><kbd class="kbd">⌘K</kbd></button>
+    <a class="icon-btn" href="#/notifications" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></a>
+    <a class="avatar" href="#/settings" aria-label="Settings">SS</a>
+  </div>
+</header>
+
+<main id="view" tabindex="-1"></main>
+
+<footer class="site-foot">
+  <div class="stripe"><span></span><span></span><span></span></div>
+  <p><b>American Peptides</b> · For research and educational purposes only. Not medical advice. Arithmetic is based on your inputs — always verify vial labels and syringe markings.</p>
+  <p class="muted"><a href="#/learn">Learn</a> · <a href="#/settings">Settings &amp; backup</a> · <a href="#/about">About</a></p>
+</footer>
+
+<nav class="tabbar" id="tabbar" aria-label="Tabs"></nav>
+
+<div class="palette" id="palette" hidden>
+  <div class="palette-box" role="dialog" aria-modal="true" aria-label="Search">
+    <div class="palette-input"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="paletteInput" placeholder="Search tools, compounds, pages…" autocomplete="off"><kbd class="kbd">ESC</kbd></div>
+    <ul id="paletteList" role="listbox"></ul>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sheet" id="sheet" hidden></div>
+<script defer src="assets/app.js?v=1"></script>
+</body>
+</html>
