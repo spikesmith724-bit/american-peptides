@@ -7,6 +7,9 @@ const defaults = () => ({
   logs: [],         // {id,compound,amount,unit,at,site,notes,vialId}
   schedule: [],     // {id,date,time,compound,amount,unit,status}
   stacks: [],       // saved planner protocols
+  inventory: [],    // sealed vials {id,code,name,strength,unit,count,note,seeded}
+  reminders: [],    // {id,compound,amount,unit,days:[Mon..Sun],times:["08:00"],invId,enabled}
+  metrics: [],      // daily check-ins {id,date,weight,sleep,energy,mood,note}
   activeStackId: null,
   planner: null,
   calc: null,

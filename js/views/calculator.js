@@ -5,10 +5,15 @@ import { syringeSVG, updateSyringe, vialSVG } from "./visuals.js";
 import { buildICS } from "../ics.js";
 import { DISCLAIMER } from "../data.js";
 import { compactSection } from "../content/recon.js";
+import { batched } from "../features/batch.js";
+import { mixedStatus, vialDosesLeft, logDose, undoLog, suggestSite, recentSites, normSite, activeVialFor } from "../features/doses.js";
+import { loadMyVials, hasSeed, sealedTotal, invStats, invLabel } from "../features/inventory.js";
+import { mountBodyMap } from "../features/bodymap.js";
+import { DOW, daysText, doseText, addReminder, updateReminder, deleteReminder, notifState, requestNotif, isStandalone } from "../features/reminders.js";
 
 const DEF = { mode: "mg", name: "", amount: "5", water: "2", cap: 100, dose: "250", doseUnit: "mcg", iuTotal: "15", iuWater: "", iuDose: "4",
   blend: [{ name: "BPC-157", mg: "10" }, { name: "TB-500", mg: "10" }], blendWater: "3", blendUnits: "10", solve: "units", solveUnits: "10", solveTarget: "10" };
-const TABS = [["calc", "Calculator"], ["vials", "Vials"], ["tracker", "Tracker"], ["schedule", "Schedule"]];
+const TABS = [["calc", "Calculator"], ["vials", "Vials"], ["tracker", "Tracker"], ["reminders", "Reminders"], ["schedule", "Schedule"]];
 
 export function render(el, [tab], query) {
   tab = TABS.some(t => t[0] === tab) ? tab : "calc";
@@ -17,7 +22,8 @@ export function render(el, [tab], query) {
   <div id="tabBody"></div>`;
   $$(".tabs button", el).forEach(b => b.onclick = () => { location.hash = "#/calculator" + (b.dataset.tab === "calc" ? "" : "/" + b.dataset.tab); });
   const body = $("#tabBody", el);
-  ({ calc: calcTab, vials: vialsTab, tracker: trackerTab, schedule: scheduleTab })[tab](body, query);
+  const onTab = $(".tabs button.on", el); if (onTab && onTab.scrollIntoView) requestAnimationFrame(() => { const tb = onTab.parentElement; tb.scrollLeft = onTab.offsetLeft - (tb.clientWidth - onTab.offsetWidth) / 2; });
+  ({ calc: calcTab, vials: vialsTab, tracker: trackerTab, reminders: remindersTab, schedule: scheduleTab })[tab](body, query);
 }
 
 /* ================= CALCULATOR ================= */
@@ -241,70 +247,171 @@ function saveVialSheet(c, r) {
 /* ================= VIALS ================= */
 function vialsTab(el) {
   const s = store.get();
-  const vrow = (v) => { const dosesLeft = v.doseMl > 0 ? v.remainingMl / v.doseMl : 0, total = v.doseMl > 0 ? v.water / v.doseMl : 0, pct = total ? dosesLeft / total : 0;
-    return `<div class="item" style="align-items:flex-start">${ico("vial")}<div class="grow"><div class="row between"><div class="t">${esc(v.name)}</div><span class="tag${pct < .2 ? " red" : ""}">${fmt(dosesLeft, 1)} doses left</span></div>
-     <div class="s">${fmt(v.amount, 2)} ${v.unitLabel} + ${fmt(v.water, 2)} mL · ${fmt(v.units, 1)} U per ${esc(v.doseLabel)} · mixed ${prettyDate(v.mixed)}</div>
-     <div class="bar" style="margin:10px 0 8px"><i class="${pct < .2 ? "low" : ""}" style="width:${Math.round(pct * 100)}%"></i></div>
-     <div class="row"><button class="btn sm" data-use="${v.id}">−1 dose</button><button class="btn sm ghost" data-add="${v.id}">+1</button><button class="btn sm ghost" data-del="${v.id}">${icon("trash")}</button></div></div></div>`; };
+  const sealed = sealedTotal();
+  const cdTag = (v) => { const st = mixedStatus(v); if (!st) return '<span class="tag">No mix date</span>';
+    return '<span class="tag cd ' + st.level + '">' + (st.level === "expired" ? "⚠ " : st.level === "warn" ? "⏳ " : "") + esc(st.label) + '</span>'; };
+  const vrow = (v) => { const dosesLeft = vialDosesLeft(v), total = v.doseMl > 0 ? v.water / v.doseMl : 0, pct = total ? dosesLeft / total : 0, st = mixedStatus(v);
+    return '<div class="item" style="align-items:flex-start">' + ico("vial") + '<div class="grow"><div class="row between" style="gap:8px"><div class="t">' + esc(v.name) + '</div><span class="tag' + (pct < .2 ? " red" : "") + '">' + fmt(dosesLeft, 1) + ' doses left</span></div>'
+     + '<div class="s">' + fmt(v.amount, 2) + ' ' + v.unitLabel + ' + ' + fmt(v.water, 2) + ' mL · ' + fmt(v.units, 1) + ' U per ' + esc(v.doseLabel) + (v.mixed ? ' · mixed ' + prettyDate(v.mixed) : '') + '</div>'
+     + '<div class="row" style="margin:8px 0 2px;gap:8px">' + cdTag(v) + '</div>'
+     + (st ? '<div class="bar cdbar ' + st.level + '" style="margin:8px 0 4px" title="28-day window"><i style="width:' + Math.round(st.pct * 100) + '%"></i></div>' : '')
+     + '<div class="bar" style="margin:6px 0 8px"><i class="' + (pct < .2 ? "low" : "") + '" style="width:' + Math.round(pct * 100) + '%"></i></div>'
+     + '<div class="row"><button class="btn sm" data-use="' + v.id + '">−1 dose</button><button class="btn sm ghost" data-add="' + v.id + '">+1</button><button class="btn sm ghost" data-mixnow="' + v.id + '">Mixed today</button><button class="btn sm ghost" data-del="' + v.id + '" aria-label="Delete">' + icon("trash") + '</button></div></div></div>'; };
+  const irow = (i) => { const st = invStats(i);
+    const left = st.total != null ? '≈ ' + fmt(st.total, 0) + ' doses on hand' : 'Mix one to see doses left';
+    return '<div class="item inv" style="align-items:flex-start">' + ico("vial") + '<div class="grow"><div class="row between" style="gap:8px"><div class="t">' + esc(i.name) + '</div><span class="tag' + ((+i.count || 0) <= 2 ? " red" : "") + '">' + (+i.count || 0) + ' sealed</span></div>'
+     + '<div class="s">' + (i.code ? esc(i.code) + ' · ' : '') + esc(invLabel(i)) + (st.open ? ' · ' + st.open + ' mixed' : '') + ' · ' + left + '</div>'
+     + (i.note ? '<div class="s" style="color:#ffd48a;margin-top:4px">' + esc(i.note) + '</div>' : '')
+     + '<div class="row" style="margin-top:10px"><button class="btn sm primary" data-imix="' + i.id + '"' + ((+i.count || 0) < 1 ? ' disabled' : '') + '>Mix one</button><button class="btn sm ghost" data-iminus="' + i.id + '">−1</button><button class="btn sm ghost" data-iplus="' + i.id + '">+1</button><button class="btn sm ghost" data-iedit="' + i.id + '">Edit</button></div></div></div>'; };
   const wrow = (w) => { const days = w.opened ? Math.floor((Date.now() - new Date(w.opened + "T12:00:00")) / 864e5) : null;
-    return `<div class="item">${ico("water")}<div class="grow"><div class="t">${esc(w.label)}</div><div class="s">${fmt(w.remaining, 2)} / ${fmt(w.ml, 2)} mL${days != null ? " · opened " + days + " days ago" : ""}${days != null && days >= 28 ? ' · <span class="red">past 28 days</span>' : ""}</div>
-    <div class="bar" style="margin-top:8px"><i style="width:${Math.round((w.remaining / w.ml) * 100)}%"></i></div></div><button class="btn sm ghost" data-wdel="${w.id}">${icon("trash")}</button></div>`; };
-  el.innerHTML = `<div class="grid g2">
-   <div class="card"><div class="card-title">${ico("vial")}<div><h3 class="h3">Vial vault</h3><div class="muted small">Saved mixes and remaining doses</div></div></div>
-    <div class="list">${s.vials.length ? s.vials.map(vrow).join("") : '<div class="empty">No vials yet. Run the calculator and tap <b>Save this vial</b>.<br><br><a class="btn sm primary" href="#/calculator">Open calculator</a></div>'}</div></div>
-   <div class="card"><div class="card-title">${ico("water")}<div><h3 class="h3">BAC water stock</h3><div class="muted small">Track bottles and their 28-day open window</div></div></div>
-    <div class="list">${s.water.length ? s.water.map(wrow).join("") : '<div class="empty">No water bottles tracked.</div>'}</div>
-    <div class="grid g3" style="margin-top:12px;grid-template-columns:2fr 1fr"><input class="in" id="wLabel" placeholder="Label (e.g. BAC water #1)"><input class="in" id="wMl" inputmode="decimal" placeholder="mL" value="30"></div>
-    <label class="f">Opened on (optional)</label><input class="in" type="date" id="wOpen">
-    <button class="btn primary block" id="wAdd" style="margin-top:12px">${icon("plus")} Add bottle</button></div>
-  </div>`;
+    return '<div class="item">' + ico("water") + '<div class="grow"><div class="t">' + esc(w.label) + '</div><div class="s">' + fmt(w.remaining, 2) + ' / ' + fmt(w.ml, 2) + ' mL' + (days != null ? ' · opened ' + days + ' days ago' : '') + (days != null && days >= 28 ? ' · <span class="red">past 28 days</span>' : '') + '</div>'
+    + '<div class="bar" style="margin-top:8px"><i style="width:' + Math.round((w.remaining / w.ml) * 100) + '%"></i></div></div><button class="btn sm ghost" data-wdel="' + w.id + '">' + icon("trash") + '</button></div>'; };
+  const vialsSorted = s.vials.slice().sort((x, y) => { const a = mixedStatus(x), b = mixedStatus(y); return (a ? a.left : 99) - (b ? b.left : 99); });
+  el.innerHTML = '<div class="card"><div class="row between" style="align-items:flex-start;gap:10px"><div class="card-title" style="margin:0">' + ico("vial") + '<div><h3 class="h3">My vials</h3><div class="muted small">' + s.inventory.length + ' kinds · ' + sealed + ' sealed vials · boxes of 10</div></div></div>'
+    + '<div class="row" style="gap:6px">' + (!hasSeed() ? '<button class="btn sm primary" id="iLoad">' + icon("plus") + ' Load my vials</button>' : '') + '<button class="btn sm" id="iNew">' + icon("plus") + ' Add</button></div></div>'
+    + '<input class="in" id="iQ" placeholder="Search my vials…" style="margin:12px 0">'
+    + '<div class="list" id="iList"></div></div>'
+    + '<div class="grid g2" style="margin-top:14px;align-items:start">'
+    + '<div class="card"><div class="card-title">' + ico("flask") + '<div><h3 class="h3">Mixed vials</h3><div class="muted small">28-day countdown from the day you mixed it</div></div></div>'
+    + '<div class="list" id="vList"></div></div>'
+    + '<div class="card"><div class="card-title">' + ico("water") + '<div><h3 class="h3">BAC water stock</h3><div class="muted small">Track bottles and their 28-day open window</div></div></div>'
+    + '<div class="list">' + (s.water.length ? s.water.map(wrow).join("") : '<div class="empty">No water bottles tracked.</div>') + '</div>'
+    + '<div class="grid g3" style="margin-top:12px;grid-template-columns:2fr 1fr"><input class="in" id="wLabel" placeholder="Label (e.g. BAC water #1)"><input class="in" id="wMl" inputmode="decimal" placeholder="mL" value="30"></div>'
+    + '<label class="f">Opened on (optional)</label><input class="in" type="date" id="wOpen">'
+    + '<button class="btn primary block" id="wAdd" style="margin-top:12px">' + icon("plus") + ' Add bottle</button></div></div>';
+  const drawInv = () => { const q = ($("#iQ", el).value || "").toLowerCase();
+    const items = s.inventory.filter(i => !q || (i.name + " " + i.code + " " + (i.note || "")).toLowerCase().includes(q));
+    batched($("#iList", el), items, irow, { empty: s.inventory.length ? '<div class="empty">No match.</div>' : '<div class="empty">No vials yet. Tap <b>Load my vials</b> to add the vials from your box photo, or <b>Add</b> one.</div>' }); };
+  $("#iQ", el).oninput = drawInv; drawInv();
+  batched($("#vList", el), vialsSorted, vrow, { empty: '<div class="empty">No mixed vials yet. Tap <b>Mix one</b> above or save a mix from the calculator.</div>' });
+  const redraw = () => vialsTab(el);
   const adj = (id, d) => store.set(st => ({ vials: st.vials.map(v => v.id === id ? { ...v, remainingMl: Math.max(0, Math.min(v.water, v.remainingMl + d * v.doseMl)) } : v) }));
-  $$("[data-use]", el).forEach(b => b.onclick = () => { adj(b.dataset.use, -1); vialsTab(el); });
-  $$("[data-add]", el).forEach(b => b.onclick = () => { adj(b.dataset.add, 1); vialsTab(el); });
-  $$("[data-del]", el).forEach(b => b.onclick = () => { if (confirm("Delete this vial?")) { store.set(st => ({ vials: st.vials.filter(v => v.id !== b.dataset.del) })); vialsTab(el); } });
-  $$("[data-wdel]", el).forEach(b => b.onclick = () => { store.set(st => ({ water: st.water.filter(v => v.id !== b.dataset.wdel) })); vialsTab(el); });
+  const iadj = (id, d) => store.set(st => ({ inventory: st.inventory.map(i => i.id === id ? { ...i, count: Math.max(0, (+i.count || 0) + d) } : i) }));
+  el.onclick = (e) => { const b = e.target.closest("button"); if (!b || !el.contains(b)) return; const d = b.dataset;
+    if (d.use) { adj(d.use, -1); redraw(); } else if (d.add) { adj(d.add, 1); redraw(); }
+    else if (d.mixnow) { store.set(st => ({ vials: st.vials.map(v => v.id === d.mixnow ? { ...v, mixed: todayISO() } : v) })); toast("Countdown restarted: 28 days"); redraw(); }
+    else if (d.del) { if (confirm("Delete this vial?")) { store.set(st => ({ vials: st.vials.filter(v => v.id !== d.del) })); redraw(); } }
+    else if (d.wdel) { store.set(st => ({ water: st.water.filter(v => v.id !== d.wdel) })); redraw(); }
+    else if (d.iminus) { iadj(d.iminus, -1); redraw(); } else if (d.iplus) { iadj(d.iplus, 1); redraw(); }
+    else if (d.iedit) invEditSheet(store.get().inventory.find(i => i.id === d.iedit), redraw);
+    else if (d.imix) mixSheet(store.get().inventory.find(i => i.id === d.imix), redraw);
+  };
+  const ld = $("#iLoad", el); if (ld) ld.onclick = () => { const n = loadMyVials(); toast(n + " vial types loaded"); redraw(); };
+  $("#iNew", el).onclick = () => invEditSheet(null, redraw);
   $("#wAdd", el).onclick = () => { const ml = num($("#wMl", el).value); if (!(ml > 0)) return toast("Enter mL");
-    store.set(st => ({ water: [...st.water, { id: uid(), label: $("#wLabel", el).value || "BAC water", ml, remaining: ml, opened: $("#wOpen", el).value || "" }] })); vialsTab(el); toast("Bottle added"); };
+    store.set(st => ({ water: [...st.water, { id: uid(), label: $("#wLabel", el).value || "BAC water", ml, remaining: ml, opened: $("#wOpen", el).value || "" }] })); redraw(); toast("Bottle added"); };
+}
+function invEditSheet(item, done) {
+  const i = item || { code: "", name: "", strength: "", unit: "mg", count: 10, note: "" };
+  sheet('<h3 class="h2">' + (item ? "Edit vial" : "Add vial") + '</h3>'
+   + '<div class="grid" style="grid-template-columns:1fr 2fr;gap:10px"><div><label class="f">Code</label><input class="in" id="ieC" value="' + esc(i.code) + '"></div><div><label class="f">Name</label><input class="in" id="ieN" value="' + esc(i.name) + '" placeholder="e.g. BPC-157"></div></div>'
+   + '<div class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:10px"><div><label class="f">Strength</label><input class="in" id="ieS" inputmode="decimal" value="' + esc(i.strength) + '" placeholder="blank"></div><div><label class="f">Unit</label><select class="in" id="ieU"><option' + (i.unit !== "IU" ? " selected" : "") + '>mg</option><option' + (i.unit === "IU" ? " selected" : "") + '>IU</option></select></div><div><label class="f">Sealed vials</label><input class="in" id="ieK" inputmode="numeric" value="' + esc(i.count) + '"></div></div>'
+   + '<label class="f">Note</label><input class="in" id="ieO" value="' + esc(i.note || "") + '" placeholder="Optional">'
+   + '<div class="row" style="margin-top:16px"><button class="btn primary" id="ieGo">' + icon("check") + ' Save</button>' + (item ? '<button class="btn redbtn" id="ieDel">' + icon("trash") + ' Delete</button>' : '') + '<button class="btn ghost" data-close>Cancel</button></div>', (card, close) => {
+    $("#ieGo", card).onclick = () => { const name = $("#ieN", card).value.trim(); if (!name) return toast("Enter a name");
+      const sv = $("#ieS", card).value.trim(), rec = { code: $("#ieC", card).value.trim(), name, strength: sv === "" ? "" : (num(sv) > 0 ? num(sv) : ""), unit: $("#ieU", card).value, count: Math.max(0, Math.round(num($("#ieK", card).value) || 0)), note: $("#ieO", card).value.trim() };
+      store.set(st => ({ inventory: item ? st.inventory.map(x => x.id === item.id ? { ...x, ...rec } : x) : [...st.inventory, { id: uid(), added: Date.now(), ...rec }] }));
+      close(); toast("Saved"); done(); };
+    const del = $("#ieDel", card); if (del) del.onclick = () => { if (confirm("Delete " + i.name + "?")) { store.set(st => ({ inventory: st.inventory.filter(x => x.id !== item.id) })); close(); done(); } };
+  });
+}
+function mixSheet(item, done) {
+  const s = store.get(), cap = (s.calc && s.calc.cap) || 100, iu = item.unit === "IU";
+  sheet('<h3 class="h2">Mix a vial</h3><p class="muted small">Takes 1 sealed ' + esc(item.name) + ' and starts its 28-day countdown.</p>'
+   + '<div class="grid" style="grid-template-columns:1fr 1fr;gap:10px"><div><label class="f">Vial strength (' + (iu ? "IU" : "mg") + ')</label><input class="in" id="mxS" inputmode="decimal" value="' + esc(item.strength) + '" placeholder="Required"></div><div><label class="f">BAC water (mL)</label><input class="in" id="mxW" inputmode="decimal" value="2"></div></div>'
+   + '<div class="grid" style="grid-template-columns:2fr 1fr;gap:10px"><div><label class="f">Your dose</label><input class="in" id="mxD" inputmode="decimal" placeholder="e.g. ' + (iu ? "250" : "250") + '"></div><div><label class="f">Unit</label><select class="in" id="mxU">' + (iu ? '<option>IU</option>' : '<option>mcg</option><option>mg</option>') + '</select></div></div>'
+   + '<label class="f">Mixed on</label><input class="in" type="date" id="mxT" value="' + todayISO() + '">'
+   + '<div class="result-hero" style="margin-top:14px;padding:12px"><div class="row between"><div class="big-units" style="font-size:40px"><span id="mxUn">—</span><small>UNITS</small></div><div class="muted small" id="mxSub" style="text-align:right">' + cap + '-unit syringe</div></div><div class="syringe-wrap" id="mxSyr">' + syringeSVG(cap) + '</div></div>'
+   + '<div class="row" style="margin-top:14px"><button class="btn primary" id="mxGo">' + icon("check") + ' Mix it</button><button class="btn ghost" data-close>Cancel</button></div>', (card, close) => {
+    let r = null;
+    const calc = () => { const amt = num($("#mxS", card).value), w = num($("#mxW", card).value), d = num($("#mxD", card).value), u = $("#mxU", card).value;
+      r = null;
+      if (amt > 0 && w > 0 && d > 0) r = iu ? solveIU({ totalIU: amt, waterMl: w, doseIU: d }) : solveMg({ amountMg: amt, waterMl: w, doseMg: u === "mcg" ? d / 1000 : d });
+      $("#mxUn", card).textContent = r ? fmt(r.units, r.units < 10 ? 2 : 1) : "—";
+      $("#mxSub", card).innerHTML = r ? fmt(r.doses, 1) + " doses per vial<br>" + cap + "-unit syringe" : cap + "-unit syringe";
+      updateSyringe($("#mxSyr", card), r ? r.units : NaN, cap); };
+    ["mxS", "mxW", "mxD", "mxU"].forEach(id => { $("#" + id, card).oninput = calc; $("#" + id, card).onchange = calc; }); calc();
+    $("#mxGo", card).onclick = () => { if (!r) return toast("Enter strength, water and dose");
+      const amt = num($("#mxS", card).value), w = num($("#mxW", card).value), d = num($("#mxD", card).value), u = $("#mxU", card).value;
+      const vial = { id: uid(), name: item.name, mode: iu ? "iu" : "mg", amount: amt, unitLabel: iu ? "IU" : "mg", water: w, conc: amt / w, doseMl: r.doseMl, units: r.units,
+        doseLabel: fmt(d, 3) + " " + u, compounds: null, remainingMl: w, mixed: $("#mxT", card).value || todayISO(), created: Date.now(), inventoryId: item.id };
+      store.set(st => ({ vials: [vial, ...st.vials], inventory: st.inventory.map(x => x.id === item.id ? { ...x, count: Math.max(0, (+x.count || 0) - 1), strength: x.strength === "" || x.strength == null ? amt : x.strength } : x) }));
+      close(); toast(item.name + " mixed · 28-day countdown started"); done(); };
+  });
 }
 
 /* ================= TRACKER ================= */
-const SITES = ["", "Abdomen L", "Abdomen R", "Thigh L", "Thigh R", "Glute L", "Glute R", "Delt L", "Delt R", "Other"];
 function trackerTab(el) {
   const s = store.get();
-  el.innerHTML = `<div class="grid g2">
-  <div class="card"><div class="card-title">${ico("log")}<h3 class="h3">Log entry</h3></div>
-    <label class="f">Compound</label><input class="in" id="tC" list="tCList" placeholder="Compound name"><datalist id="tCList">${[...new Set(s.vials.map(v => v.name).concat(s.logs.map(l => l.compound)))].map(n => '<option value="' + esc(n) + '">').join("")}</datalist>
-    <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px"><div><label class="f">Amount</label><input class="in" id="tA" inputmode="decimal"></div>
-    <div><label class="f">Unit</label><select class="in" id="tU"><option>mcg</option><option>mg</option><option>mL</option><option>IU</option><option>units</option></select></div></div>
-    <label class="f">Date & time</label><input class="in" type="datetime-local" id="tT" value="${nowLocal()}">
-    <label class="f">Injection site</label><select class="in" id="tS">${SITES.map(x => '<option value="' + x + '">' + (x || "—") + '</option>').join("")}</select>
-    <label class="f">Notes</label><textarea class="in" id="tN" placeholder="Optional"></textarea>
-    <label class="f">Deduct from vial (optional)</label><select class="in" id="tV"><option value="">Don't deduct</option>${s.vials.map(v => '<option value="' + v.id + '">' + esc(v.name) + ' · ' + esc(v.doseLabel) + '</option>').join("")}</select>
-    <button class="btn primary block" id="tGo" style="margin-top:14px">${icon("check")} Log dose</button></div>
-  <div class="card"><div class="row between"><div class="card-title" style="margin:0">${ico("clock")}<h3 class="h3">History</h3></div><button class="btn sm" id="tCsv">${icon("download")} CSV</button></div>
-    <input class="in" id="tQ" placeholder="Search history…" style="margin:12px 0">
-    <div class="list" id="tList"></div></div></div>`;
+  el.innerHTML = '<div class="grid g2">'
+  + '<div class="card"><div class="card-title">' + ico("log") + '<h3 class="h3">Log entry</h3></div>'
+  + '<label class="f">Compound</label><input class="in" id="tC" list="tCList" placeholder="Compound name"><datalist id="tCList">' + [...new Set(s.inventory.map(i => i.name).concat(s.vials.map(v => v.name), s.logs.map(l => l.compound)))].map(n => '<option value="' + esc(n) + '">').join("") + '</datalist>'
+  + '<div class="grid" style="grid-template-columns:1fr 1fr;gap:10px"><div><label class="f">Amount</label><input class="in" id="tA" inputmode="decimal"></div>'
+  + '<div><label class="f">Unit</label><select class="in" id="tU"><option>mcg</option><option>mg</option><option>mL</option><option>IU</option><option>units</option></select></div></div>'
+  + '<label class="f">Date & time</label><input class="in" type="datetime-local" id="tT" value="' + nowLocal() + '">'
+  + '<label class="f">Injection site <span class="muted">· tap the body map</span></label><div id="tMap"></div>'
+  + '<label class="f">Notes</label><textarea class="in" id="tN" placeholder="Optional"></textarea>'
+  + '<label class="f">Deduct from vial (optional)</label><select class="in" id="tV"><option value="">Don\'t deduct</option>' + s.vials.map(v => '<option value="' + v.id + '">' + esc(v.name) + ' · ' + esc(v.doseLabel) + ' · ' + fmt(vialDosesLeft(v), 1) + ' left</option>').join("") + '</select>'
+  + '<button class="btn primary block" id="tGo" style="margin-top:14px">' + icon("check") + ' Log dose</button></div>'
+  + '<div class="grid" style="gap:14px;align-content:start">'
+  + '<div class="card"><div class="card-title">' + ico("shield") + '<div><h3 class="h3">Site rotation</h3><div class="muted small">Suggested next: <b class="blue">' + esc(suggestSite()) + '</b></div></div></div><div class="list" id="tRecent"></div></div>'
+  + '<div class="card"><div class="row between"><div class="card-title" style="margin:0">' + ico("clock") + '<h3 class="h3">History</h3></div><button class="btn sm" id="tCsv">' + icon("download") + ' CSV</button></div>'
+  + '<input class="in" id="tQ" placeholder="Search history…" style="margin:12px 0"><div class="list" id="tList"></div></div></div></div>';
+  let site = suggestSite();
+  mountBodyMap($("#tMap", el), { value: site, onChange: v => site = v });
+  const rec = recentSites(6);
+  $("#tRecent", el).innerHTML = rec.length ? rec.map(l => '<div class="item"><div class="grow"><div class="t">' + esc(normSite(l.site)) + '</div><div class="s">' + new Date(l.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + ' · ' + esc(l.compound) + '</div></div></div>').join("") : '<div class="empty">No sites logged yet.</div>';
   const list = () => { const q = $("#tQ", el).value.toLowerCase(); const logs = store.get().logs.filter(l => !q || JSON.stringify(l).toLowerCase().includes(q));
-    $("#tList", el).innerHTML = logs.length ? logs.map(l => `<div class="item"><div class="grow"><div class="t">${esc(l.compound)} · <span class="blue">${fmt(l.amount, 3)} ${esc(l.unit)}</span></div><div class="s">${new Date(l.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}${l.site ? " · " + esc(l.site) : ""}${l.notes ? " · " + esc(l.notes) : ""}</div></div><button class="btn sm ghost" data-ld="${l.id}">${icon("trash")}</button></div>`).join("") : '<div class="empty">No entries yet.</div>';
-    $$("[data-ld]", el).forEach(b => b.onclick = () => { store.set(st => ({ logs: st.logs.filter(x => x.id !== b.dataset.ld) })); list(); }); };
+    batched($("#tList", el), logs, l => '<div class="item"><div class="grow"><div class="t">' + esc(l.compound) + ' · <span class="blue">' + fmt(l.amount, 3) + ' ' + esc(l.unit) + '</span></div><div class="s">' + new Date(l.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) + (l.site ? " · " + esc(normSite(l.site)) : "") + (l.notes ? " · " + esc(l.notes) : "") + '</div></div><button class="btn sm ghost" data-ld="' + l.id + '">' + icon("trash") + '</button></div>', { empty: '<div class="empty">No entries yet.</div>' }); };
+  $("#tList", el).onclick = (e) => { const b = e.target.closest("[data-ld]"); if (b && confirm("Delete this entry? The dose goes back into its vial.")) { undoLog(b.dataset.ld); list(); } };
   $("#tQ", el).oninput = list; list();
   $("#tV", el).onchange = () => { const v = store.get().vials.find(x => x.id === $("#tV", el).value); if (v && !$("#tC", el).value) $("#tC", el).value = v.name; };
+  $("#tC", el).onchange = () => { if ($("#tV", el).value) return; const v = activeVialFor({ compound: $("#tC", el).value }); if (v) $("#tV", el).value = v.id; };
   $("#tGo", el).onclick = () => {
     const amount = num($("#tA", el).value), compound = $("#tC", el).value.trim(); if (!compound || !(amount > 0)) return toast("Enter compound and amount");
-    const unit = $("#tU", el).value, vialId = $("#tV", el).value;
-    const log = { id: uid(), compound, amount, unit, at: $("#tT", el).value || nowLocal(), site: $("#tS", el).value, notes: $("#tN", el).value.trim(), vialId };
-    store.set(st => { let vials = st.vials;
-      if (vialId) vials = vials.map(v => { if (v.id !== vialId) return v; let ml = 0;
-        if (unit === "mL") ml = amount; else if (unit === "units") ml = amount / 100;
-        else if (unit === "IU" && v.unitLabel === "IU") ml = amount / v.conc;
-        else if ((unit === "mg" || unit === "mcg") && v.unitLabel === "mg") ml = (unit === "mcg" ? amount / 1000 : amount) / (v.mode === "blend" && v.compounds ? (v.compounds[0].mg / v.water) : v.conc);
-        else ml = v.doseMl;
-        return { ...v, remainingMl: Math.max(0, v.remainingMl - ml) }; });
-      return { logs: [log, ...st.logs].sort((a, b) => b.at.localeCompare(a.at)), vials }; });
+    logDose({ compound, amount, unit: $("#tU", el).value, at: $("#tT", el).value || nowLocal(), site, notes: $("#tN", el).value.trim(), vialId: $("#tV", el).value });
     toast("Dose logged ✔"); trackerTab(el);
   };
-  $("#tCsv", el).onclick = () => { const rows = [["date_time", "compound", "amount", "unit", "site", "notes"]].concat(store.get().logs.map(l => [l.at, l.compound, l.amount, l.unit, l.site, l.notes]));
+  $("#tCsv", el).onclick = () => { const rows = [["date_time", "compound", "amount", "unit", "site", "notes"]].concat(store.get().logs.map(l => [l.at, l.compound, l.amount, l.unit, normSite(l.site), l.notes]));
     download("american-peptides-log.csv", rows.map(r => r.map(v => '"' + String(v ?? "").replace(/"/g, '""') + '"').join(",")).join("\n"), "text/csv"); };
+}
+
+/* ================= REMINDERS ================= */
+function remindersTab(el) {
+  const s = store.get(), st = notifState();
+  const names = [...new Set(s.inventory.map(i => i.name).concat(s.vials.map(v => v.name)))];
+  const permBox = st === "native" || st === "granted" ? '<div class="notice blue">🔔 Notifications are on. You\'ll get an alert at each reminder time' + (st === "granted" ? ' while the app is open or recently used' : '') + '.</div>'
+    : st === "denied" ? '<div class="notice">Notifications are blocked for this site. Reminders will show inside the app. To allow alerts, turn them on in your phone\'s Settings.</div>'
+    : st === "unsupported" ? '<div class="notice">This browser can\'t show notifications' + (isStandalone() ? '' : '. On iPhone, add American Peptides to your Home Screen (Share → Add to Home Screen) and open it from there') + '. Reminders still show inside the app.</div>'
+    : '<div class="notice blue row between" style="gap:10px"><span>Turn on alerts so reminders pop up at dose time.</span><button class="btn sm primary" id="rPerm">' + icon("bell") + ' Turn on</button></div>';
+  el.innerHTML = permBox + '<div class="grid g2" style="margin-top:14px;align-items:start">'
+  + '<div class="card"><div class="card-title">' + ico("bell") + '<h3 class="h3">New reminder</h3></div>'
+  + '<label class="f">Peptide</label><input class="in" id="rC" list="rCList" placeholder="e.g. BPC-157"><datalist id="rCList">' + names.map(n => '<option value="' + esc(n) + '">').join("") + '</datalist>'
+  + '<div class="grid" style="grid-template-columns:2fr 1fr;gap:10px"><div><label class="f">Dose</label><input class="in" id="rA" inputmode="decimal" placeholder="e.g. 250"></div><div><label class="f">Unit</label><select class="in" id="rU"><option>mcg</option><option>mg</option><option>IU</option><option>units</option><option>mL</option></select></div></div>'
+  + '<label class="f">Days</label><div class="daychips" id="rDays">' + DOW.map((d, i) => '<button type="button" class="chip on" data-d="' + i + '">' + d + '</button>').join("") + '</div>'
+  + '<div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn sm ghost" data-preset="all">Every day</button><button type="button" class="btn sm ghost" data-preset="wk">Weekdays</button><button type="button" class="btn sm ghost" data-preset="mwf">M · W · F</button></div>'
+  + '<div class="grid" style="grid-template-columns:1fr 1fr;gap:10px"><div><label class="f">Time</label><input class="in" type="time" id="rT" value="08:00"></div><div><label class="f">2nd time <span class="muted">· optional</span></label><input class="in" type="time" id="rT2"></div></div>'
+  + '<button class="btn primary block" id="rGo" style="margin-top:14px">' + icon("plus") + ' Save reminder</button></div>'
+  + '<div class="card"><div class="card-title">' + ico("clock") + '<div><h3 class="h3">Your reminders</h3><div class="muted small">Due doses show on Home with a Log it button</div></div></div><div class="list" id="rList"></div></div></div>';
+  const days = Array(7).fill(true);
+  const paintDays = () => $$("#rDays .chip", el).forEach(c => c.classList.toggle("on", days[+c.dataset.d]));
+  $$("#rDays .chip", el).forEach(c => c.onclick = () => { days[+c.dataset.d] = !days[+c.dataset.d]; paintDays(); });
+  $$("[data-preset]", el).forEach(b => b.onclick = () => { const p = b.dataset.preset; for (let i = 0; i < 7; i++) days[i] = p === "all" ? true : p === "wk" ? i < 5 : [0, 2, 4].includes(i); paintDays(); });
+  // Hint the dose from the mixed vial (placeholder only, so typing never appends to it)
+  $("#rC", el).onchange = () => { const v = activeVialFor({ compound: $("#rC", el).value }), a = $("#rA", el); a.dataset.hint = ""; a.placeholder = "e.g. 250";
+    if (v) { const m = String(v.doseLabel).match(/^([\d.,]+)\s*(mcg|mg|IU)/); if (m) { a.placeholder = m[1] + " (from your vial)"; a.dataset.hint = m[1]; if (!a.value) $("#rU", el).value = m[2]; } } };
+  const draw = () => { const rs = store.get().reminders;
+    batched($("#rList", el), rs, r => '<div class="item" style="align-items:flex-start' + (r.enabled === false ? ';opacity:.55' : '') + '">' + ico("bell") + '<div class="grow"><div class="t">' + esc(r.compound) + (r.amount ? ' · <span class="blue">' + esc(doseText(r)) + '</span>' : '') + '</div><div class="s">' + esc(daysText(r.days)) + ' · ' + r.times.filter(Boolean).join(" & ") + '</div>'
+      + '<div class="row" style="margin-top:8px"><button class="btn sm ghost" data-rtog="' + r.id + '">' + (r.enabled === false ? "Turn on" : "Pause") + '</button><button class="btn sm ghost" data-rdel="' + r.id + '">' + icon("trash") + '</button></div></div></div>', { empty: '<div class="empty">No reminders yet.</div>' }); };
+  $("#rList", el).onclick = (e) => { const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.rtog) { const r = store.get().reminders.find(x => x.id === b.dataset.rtog); updateReminder(r.id, { enabled: r.enabled === false }); draw(); }
+    if (b.dataset.rdel && confirm("Delete this reminder?")) { deleteReminder(b.dataset.rdel); draw(); } };
+  draw();
+  $("#rGo", el).onclick = () => { const compound = $("#rC", el).value.trim(); if (!compound) return toast("Enter a peptide"); if (!days.some(Boolean)) return toast("Pick at least one day");
+    const inv = store.get().inventory.find(i => i.name.toLowerCase() === compound.toLowerCase());
+    addReminder({ compound, amount: num($("#rA", el).value) || num($("#rA", el).dataset.hint) || 0, unit: $("#rU", el).value, days: days.slice(), times: [$("#rT", el).value || "08:00", $("#rT2", el).value].filter(Boolean), invId: inv ? inv.id : "" });
+    toast("Reminder saved 🔔"); remindersTab(el); };
+  const pb = $("#rPerm", el); if (pb) pb.onclick = async () => { const r = await requestNotif(); toast(r === "granted" ? "Alerts on 🔔" : "Alerts not allowed. Reminders will show in the app."); remindersTab(el); };
 }
 
 /* ================= SCHEDULE ================= */

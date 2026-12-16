@@ -1,4 +1,4 @@
-import { $, $$, esc, icon, ico, reduced, animateCounters } from "./util.js";
+import { $, $$, esc, icon, ico, reduced, animateCounters, toast } from "./util.js";
 import { NAV, TABS, AREAS, COMPOUNDS, LEARN } from "./data.js";
 import * as dashboard from "./views/dashboard.js";
 import * as calculator from "./views/calculator.js";
@@ -11,6 +11,9 @@ import { LIBRARY } from "./content/library.js";
 import * as assistant from "./views/assistant.js";
 import * as shells from "./views/shells.js";
 import * as settings from "./views/settings.js";
+import * as progress from "./views/progress.js";
+import { initReminders, onReminder, logDue, doseText } from "./features/reminders.js";
+import { autoSeed } from "./features/inventory.js";
 
 const routes = [
   [/^\/$/, dashboard.render, "home"],
@@ -19,6 +22,7 @@ const routes = [
   [/^\/my-stack$/, mystack.render, "mystack"],
   [/^\/research(?:\/([\w-]+))?(?:\/(\d+))?$/, research.render, "research"],
   [/^\/library$/, library.render, "library"],
+  [/^\/progress$/, progress.render, "progress"],
   [/^\/learn(?:\/([\w-]+))?$/, learn.render, "learn"],
   [/^\/assistant$/, assistant.render, "assistant"],
   [/^\/notifications$/, shells.notifications, "more"],
@@ -77,6 +81,10 @@ function paletteItems() {
     { label: "Calculator · Vials vault", k: "Tool", icon: "vial", go: "#/calculator/vials" },
     { label: "Calculator · Dose tracker", k: "Tool", icon: "log", go: "#/calculator/tracker" },
     { label: "Calculator · Schedule", k: "Tool", icon: "cal", go: "#/calculator/schedule" },
+    { label: "Dose reminders", k: "Tool", icon: "bell", go: "#/calculator/reminders" },
+    { label: "My vials · inventory", k: "Tool", icon: "vial", go: "#/calculator/vials" },
+    { label: "Injection site rotation", k: "Tool", icon: "shield", go: "#/calculator/tracker" },
+    { label: "Progress charts", k: "Page", icon: "chart", go: "#/progress" },
     { label: "Notifications", k: "Page", icon: "bell", go: "#/notifications" },
     { label: "Settings · Backup & restore", k: "Page", icon: "gear", go: "#/settings" },
     { label: "About & disclaimer", k: "Page", icon: "info", go: "#/about" });
@@ -141,9 +149,20 @@ function initBg() {
   draw();
 }
 
+/* ---------- in-app reminder banner (fallback for notifications) ---------- */
+function showReminderBanner(it) {
+  let b = $("#remBanner"); if (!b) { b = document.createElement("div"); b.id = "remBanner"; b.className = "rem-banner"; document.body.appendChild(b); }
+  b.innerHTML = '<div class="grow"><b>' + esc(it.compound) + '</b> is due · ' + esc(it.time) + (doseText(it) ? ' · ' + esc(doseText(it)) : '') + '</div><button class="btn sm primary" data-rb="log">Log it</button><button class="btn sm ghost" data-rb="x" aria-label="Dismiss">' + icon("x") + '</button>';
+  b.hidden = false;
+  b.onclick = (e) => { const k = e.target.closest("[data-rb]"); if (!k) return; if (k.dataset.rb === "log") { logDue(it); toast("Logged ✔"); if (parseHash().path === "/") router(); } b.hidden = true; };
+}
+onReminder(showReminderBanner);
+try { autoSeed(); } catch (e) { console.warn(e); }
+
 buildNav(); initPalette(); initBg();
 addEventListener("hashchange", router);
 router();
+initReminders();
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("SW", e)));
 }

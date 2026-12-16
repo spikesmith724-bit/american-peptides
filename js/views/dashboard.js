@@ -1,4 +1,8 @@
-import { esc, ico, icon, todayISO } from "../util.js";
+import { $, esc, ico, icon, todayISO, fmt, toast, sheet } from "../util.js";
+import { dueOn, logDue, doseText } from "../features/reminders.js";
+import { suggestSite, mixedStatus, activeVialFor, mlForDose, normSite, setLogSite, undoLog } from "../features/doses.js";
+import { mountBodyMap } from "../features/bodymap.js";
+import { sealedTotal } from "../features/inventory.js";
 import { store } from "../store.js";
 import { DISCLAIMER } from "../data.js";
 
@@ -37,6 +41,7 @@ export function render(el) {
     <div class="lh-cta"><a class="btn primary" href="#/calculator">${icon("syringe")} Calculate my dose</a><a class="btn" href="#/learn/how-to-reconstitute">${icon("flask")} How to reconstitute</a></div>
     <div class="scroll-cue"><i></i>Your command center below</div>
   </section>
+  <section id="today" style="margin-top:22px"></section>
   <section class="hero" style="margin-top:22px;padding:24px 20px">
     <div class="hero-stars"><i></i><i></i><i></i><i></i><i></i></div>
     ${heroArt}
@@ -48,7 +53,7 @@ export function render(el) {
 
   <div class="eyebrow" style="margin:28px 0 10px">Command center</div>
   <section class="grid g4 stagger">
-    ${stat("vial", s.vials.length, "Vials in vault", "#/calculator/vials")}
+    ${stat("vial", sealedTotal() + s.vials.length, "Vials on hand", "#/calculator/vials")}
     ${stat("log", s.logs.length, "Doses logged", "#/calculator/tracker")}
     ${stat("stack", active ? active.items.length : 0, active ? "Active stack · " + esc(active.heading || "Stack") : "Active stack", "#/my-stack")}
     ${stat("clock", upcoming, "Upcoming doses", "#/calculator/schedule", true)}
@@ -66,12 +71,39 @@ export function render(el) {
   <section class="grid g3 stagger">
     ${link("vial", "Peptide Library", "50+ reference protocols, math-checked", "#/library")}
     ${link("flask", "How to Reconstitute", "4 steps, peptide math, FAQ", "#/learn/how-to-reconstitute")}
+    ${link("chart", "Progress", "Weight, sleep, energy, mood charts", "#/progress")}
+    ${link("bell", "Reminders", "Dose times and alerts", "#/calculator/reminders")}
     ${link("stack", "My Stack", "Active protocol and inventory", "#/my-stack")}
     ${link("learn", "Learn", "Reconstitution, units, storage, COAs", "#/learn")}
     ${link("bell", "Notifications", "Reminders & updates", "#/notifications")}
     ${link("gear", "Settings", "Backup, restore, clear data", "#/settings")}
   </section>
   <p class="muted small" style="margin-top:22px;text-align:center">${esc(DISCLAIMER)}</p>`;
+  drawToday($("#today", el));
+}
+function drawToday(box) {
+  const s = store.get(), items = dueOn(todayISO()), sug = suggestSite();
+  const alerts = s.vials.map(v => ({ v, st: mixedStatus(v) })).filter(x => x.st && x.st.level !== "ok" && x.v.remainingMl > 1e-6);
+  const row = (it, i) => {
+    const v = activeVialFor({ invId: it.invId, compound: it.compound }), u = v ? mlForDose(v, it.amount, it.unit) * 100 : NaN;
+    const done = it.log || it.done;
+    return '<div class="item due' + (done ? " done" : "") + '"><div class="due-time">' + esc(it.time) + '</div><div class="grow"><div class="t">' + esc(it.compound) + '</div><div class="s">' + [doseText(it), isFinite(u) && u > 0 ? fmt(u, 1) + " units" : "", done && it.log ? "✓ " + new Date(it.log.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) + (it.log.site ? " · " + esc(normSite(it.log.site)) : "") : ""].filter(Boolean).join(" · ") + '</div></div>'
+      + (done ? (it.log ? '<button class="btn sm ghost" data-tsite="' + it.log.id + '">Site</button><button class="btn sm ghost" data-tundo="' + it.log.id + '" aria-label="Undo">' + icon("x") + '</button>' : '<span class="tag ok">Done</span>') : '<button class="btn sm primary" data-tlog="' + i + '">' + icon("check") + ' Log it</button>') + '</div>';
+  };
+  const left = items.filter(x => !x.log && !x.done).length;
+  box.innerHTML = '<div class="card today"><div class="row between" style="gap:10px"><div class="card-title" style="margin:0">' + ico("bell", left > 0) + '<div><h3 class="h3">Today\'s doses</h3><div class="muted small">' + (items.length ? (left ? left + " to go · next site " : "All done · next site ") + '<b class="blue">' + esc(sug) + '</b>' : "No doses due today") + '</div></div></div><a class="btn sm" href="#/calculator/reminders">' + icon("plus") + ' Reminders</a></div>'
+    + '<div class="list" style="margin-top:12px">' + (items.length ? items.map(row).join("") : '<div class="empty">Set a reminder for each peptide and today\'s doses show up here with a one-tap <b>Log it</b>.</div>') + '</div>'
+    + (alerts.length ? '<div class="list" style="margin-top:10px">' + alerts.map(({ v, st }) => '<a class="item cdalert ' + st.level + '" href="#/calculator/vials"><span class="tag cd ' + st.level + '">' + (st.level === "expired" ? "⚠ Expired" : "⏳ " + esc(st.label)) + '</span><div class="grow"><div class="t">' + esc(v.name) + '</div><div class="s">Mixed vial · ' + (st.level === "expired" ? "past the 28-day window" : "28-day window ending soon") + '</div></div></a>').join("") + '</div>' : '')
+    + '</div>';
+  box.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+    if (d.tlog) { const it = items[+d.tlog]; const log = logDue(it); toast("Logged ✔ · " + normSite(log.site)); drawToday(box); }
+    else if (d.tundo) { undoLog(d.tundo); toast("Log removed"); drawToday(box); }
+    else if (d.tsite) { const l = store.get().logs.find(x => x.id === d.tsite); let pick = l.site;
+      sheet('<h3 class="h2">Injection site</h3><p class="muted small">Tap where you injected. Suggested next: ' + esc(sug) + '.</p><div id="tsMap"></div><div class="row" style="margin-top:14px"><button class="btn primary" id="tsGo">' + icon("check") + ' Save</button><button class="btn ghost" data-close>Cancel</button></div>', (card, close) => {
+        mountBodyMap($("#tsMap", card), { value: pick, logs: store.get().logs.filter(x => x.id !== l.id), onChange: v => pick = v });
+        $("#tsGo", card).onclick = () => { setLogSite(l.id, pick); close(); drawToday(box); };
+      }); }
+  };
 }
 const stat = (i, n, l, href, red) => `<a class="card hover stat" href="${href}"><div class="row between">${ico(i, red)}<span class="muted">${icon("arrow").replace("<svg", '<svg width="16" height="16" style="stroke:currentColor;fill:none;stroke-width:2"')}</span></div><div class="num" data-count="${n}">0</div><div class="lbl">${l}</div></a>`;
 const tool = (i, t, d, href, tag) => `<a class="card hover" href="${href}" style="display:flex;gap:14px;align-items:flex-start">${ico(i)}<div style="flex:1"><div class="row between"><h3 class="h3">${t}</h3>${tag ? '<span class="tag">' + tag + '</span>' : ''}</div><p class="muted" style="margin:6px 0 10px;font-size:14px">${d}</p><span class="tag">Open tool →</span></div></a>`;

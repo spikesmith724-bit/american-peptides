@@ -383,3 +383,49 @@ details[open] summary::before{content:"▾ "}
 .lib-more{grid-column:1/-1;text-align:center;padding:6px 0 10px}
 /* Touch devices: hover spotlights are useless and cost paint */
 @media (hover:none){.card.hover::before{display:none}}
+
+/* ---- v1.0.9: inventory, countdown, reminders, body map, progress ---- */
+.tag.cd.ok{color:#b5ffe0;border-color:rgba(46,229,157,.4);background:rgba(46,229,157,.08)}
+.tag.cd.warn,.tag.warn{color:#ffd48a;border-color:rgba(255,176,32,.5);background:rgba(255,176,32,.1)}
+.tag.cd.expired{color:#ffc2ca;border-color:rgba(255,42,68,.5);background:rgba(255,42,68,.12)}
+.cdbar.warn i{background:linear-gradient(90deg,#ffb020,#ffd48a)!important}
+.cdbar.expired i{background:#ff2a44!important}
+.cdbar.ok i{background:linear-gradient(90deg,#2ee59d,#3fd0ff)!important}
+.cdalert{text-decoration:none;color:inherit}
+.cdalert.warn{border-color:rgba(255,176,32,.35)}
+.cdalert.expired{border-color:rgba(255,42,68,.4)}
+.today .item.due{gap:10px}
+.today .item.done{opacity:.72}
+.due-time{font:600 15px var(--cond);color:var(--cyan);min-width:46px;letter-spacing:.04em}
+.daychips{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.daychips .chip{padding:9px 0;justify-content:center;text-align:center;font-size:12px}
+.daychips .chip:not(.on){opacity:.45}
+.bm-wrap{border:1px solid var(--line);border-radius:16px;background:rgba(0,0,0,.3);padding:8px}
+.bodymap{width:100%;max-width:360px;height:auto;margin:0 auto}
+.bodymap .zone{fill:rgba(30,144,255,.10);stroke:rgba(120,190,255,.55);stroke-width:1;cursor:pointer}
+.bodymap .zone.used1{fill:rgba(30,144,255,.2)}.bodymap .zone.used2{fill:rgba(30,144,255,.28)}.bodymap .zone.used3{fill:rgba(30,144,255,.36)}
+.bodymap .zone.sug{stroke:#fff;stroke-width:1.6;stroke-dasharray:3 2}
+.bodymap .zone.on{fill:rgba(63,208,255,.75);stroke:#e8f8ff;stroke-width:1.8}
+.bodymap .bm-cap{font:600 10px var(--cond);letter-spacing:.2em;fill:#8195b3}
+.bodymap .bm-side{font:600 10px var(--cond);fill:#5f7699}
+.bm-foot{margin-top:8px;gap:8px}
+.rem-banner{position:fixed;left:12px;right:12px;top:calc(70px + env(safe-area-inset-top,0px));z-index:60;display:flex;align-items:center;gap:8px;padding:12px 12px 12px 14px;border-radius:16px;background:#0a1424;border:1px solid rgba(63,208,255,.55);box-shadow:0 10px 30px rgba(0,0,0,.6);color:var(--white);font-size:14px}
+.rem-banner[hidden]{display:none}
+.rem-banner .grow{flex:1;min-width:0}
+.chart{width:100%;height:auto;margin-top:8px}
+.chart .ch-grid{stroke:rgba(120,170,255,.12);stroke-width:1}
+.chart .ch-ax{font:10px var(--body);fill:#7389a8}
+.chart .ch-mark{stroke:rgba(255,42,68,.7);stroke-width:1.2;stroke-dasharray:3 3}
+.chart .ch-mk{font:600 9.5px var(--cond);fill:#ffc2ca;letter-spacing:.04em}
+.range{width:100%;accent-color:var(--blue);margin-top:6px}
+.kpi-mini{gap:10px}
+.kpi-mini .stat{padding:14px}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.batch-more{margin-top:8px}
+
+.daychips .chip{padding:9px 0!important;min-width:0!important;width:100%;font-size:11.5px;letter-spacing:.03em}
+@media (max-width:480px){.tabs button{flex:0 0 auto;padding:10px 10px;letter-spacing:.07em;font-size:12px}}
+.chart .ch-mkn{font:700 9px var(--cond);fill:#fff}
+.ch-legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px;font:600 11px var(--cond);letter-spacing:.04em;color:#ffc2ca}
+.ch-legend i{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#c8102e;color:#fff;font-style:normal;font-size:9px;margin-right:5px;vertical-align:-3px}
+.kpi-mini{grid-template-columns:1fr 1fr!important}

@@ -6,6 +6,7 @@ export const NAV = [
   { id: "mystack", path: "/my-stack", label: "My Stack", icon: "stack" },
   { id: "research", path: "/research", label: "Research", icon: "research" },
   { id: "library", path: "/library", label: "Library", icon: "vial" },
+  { id: "progress", path: "/progress", label: "Progress", icon: "chart" },
   { id: "learn", path: "/learn", label: "Learn", icon: "learn" },
   { id: "assistant", path: "/assistant", label: "Liberty Guide", icon: "ai" },
 ];
