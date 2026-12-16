@@ -43,7 +43,7 @@ export function render(el) {
     <div class="eyebrow" style="margin-top:8px">Research HQ</div>
     <h2 class="h2" style="margin-top:10px">Welcome to <span class="glow-text">American Peptides</span></h2>
     <p class="lead" style="margin:10px 0 16px">Welcome back, <b class="blue">${esc(name)}</b>. Your calculator, stack planner, peptide library, vial vault and research, all in one place.</p>
-    <div class="row"><a class="btn sm primary" href="#/library">${icon("vial")} Peptide library</a><a class="btn sm" href="#/order-builder">Start my journey ${icon("arrow")}</a></div>
+    <div class="row"><a class="btn sm primary" href="#/library">${icon("vial")} Peptide library</a><a class="btn sm" href="#/learn/how-to-reconstitute">${icon("flask")} How to reconstitute</a></div>
   </section>
 
   <div class="eyebrow" style="margin:28px 0 10px">Command center</div>
@@ -67,7 +67,6 @@ export function render(el) {
     ${link("vial", "Peptide Library", "50+ reference protocols, math-checked", "#/library")}
     ${link("flask", "How to Reconstitute", "4 steps, peptide math, FAQ", "#/learn/how-to-reconstitute")}
     ${link("stack", "My Stack", "Active protocol and inventory", "#/my-stack")}
-    ${link("cart", "Order Builder", "Guided research list with vial math", "#/order-builder")}
     ${link("learn", "Learn", "Reconstitution, units, storage, COAs", "#/learn")}
     ${link("bell", "Notifications", "Reminders & updates", "#/notifications")}
     ${link("gear", "Settings", "Backup, restore, clear data", "#/settings")}

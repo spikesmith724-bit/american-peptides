@@ -6,7 +6,6 @@ export const NAV = [
   { id: "mystack", path: "/my-stack", label: "My Stack", icon: "stack" },
   { id: "research", path: "/research", label: "Research", icon: "research" },
   { id: "library", path: "/library", label: "Library", icon: "vial" },
-  { id: "order", path: "/order-builder", label: "Order Builder", icon: "cart" },
   { id: "learn", path: "/learn", label: "Learn", icon: "learn" },
   { id: "assistant", path: "/assistant", label: "Liberty Guide", icon: "ai" },
 ];
@@ -132,8 +131,8 @@ export const LEARN = [
 <p class="mono">mL to draw = desired amount ÷ concentration<br>units = mL × 100<br>mcg per unit = concentration (mcg/mL) ÷ 100</p>
 <p>Always confirm the calibration printed on the package (U-100 vs. U-40 or U-500). The calculator assumes U-100.</p>` },
   { id: "storage", title: "Storage", icon: "shield", body: `
-<p>Storage guidance varies by compound — the supplier's or manufacturer's instructions come first. General patterns:</p>
-<ul><li><b>Lyophilized powder</b> is the most stable form. Keep it cool, dry and out of light. Many suppliers recommend refrigeration, or freezing for long-term storage.</li>
+<p>Storage guidance varies by compound — the manufacturer's instructions come first. General patterns:</p>
+<ul><li><b>Lyophilized powder</b> is the most stable form. Keep it cool, dry and out of light. Refrigeration is commonly recommended, or freezing for long-term storage.</li>
 <li><b>Reconstituted solutions</b> are typically kept refrigerated at 2–8 °C (36–46 °F) and protected from light. Don't freeze and refreeze reconstituted solutions — repeated freeze-thaw cycles can degrade peptides.</li>
 <li><b>Bacteriostatic water</b> contains 0.9% benzyl alcohol as a preservative. Under common U.S. pharmacy practice (USP), an opened multi-dose vial is generally discarded <b>28 days</b> after first puncture unless the manufacturer says otherwise.</li>
 <li>Keep vials upright and away from heat sources, car dashboards and direct sun. Use the Vials tab to track mix dates and remaining doses.</li></ul>` },
@@ -149,10 +148,8 @@ export const LEARN = [
 <p>Be wary of COAs with no lab name, blurred or cropped details, mismatched fonts, or the same report reused across many products.</p>` },
   { id: "redflags", title: "Red flags", icon: "info", body: `
 <ul><li>No COA, or a generic COA that doesn't match your lot number.</li>
-<li>Prices far below everyone else's.</li>
-<li>Medical or treatment claims, "for human use" marketing, or dosing advice from a seller.</li>
-<li>Pressure tactics, countdown "deals," or refusal to answer basic questions.</li>
-<li>No physical address, no working contact, or payment only through untraceable methods with no recourse.</li>
+<li>COAs with no lab name, blurred or cropped details, or the same report reused across products.</li>
+<li>Medical or treatment claims, or "for human use" marketing.</li>
 <li>Vials that arrive cracked, unlabeled, discolored, with liquid in a "powder" vial, or with broken seals.</li>
 <li>Reconstituted solution that is cloudy or has particles.</li>
 <li>Labels with misspellings or missing lot numbers and dates.</li></ul>` },

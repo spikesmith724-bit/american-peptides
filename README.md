@@ -1,6 +1,6 @@
 # American Peptides
 
-Mobile-first PWA: reconstitution calculator, vial vault, dose tracker, schedule, stack planner, peptide library, research tool, order builder, Learn hub and the Liberty built-in guide.
+Mobile-first PWA: reconstitution calculator, vial vault, dose tracker, schedule, stack planner, peptide library, research tool, Learn hub and the Liberty built-in guide.
 
 For research and educational purposes only. Not medical advice.
 

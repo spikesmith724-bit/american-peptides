@@ -9,13 +9,14 @@ const defaults = () => ({
   stacks: [],       // saved planner protocols
   activeStackId: null,
   planner: null,
-  orders: [],       // saved research lists
   calc: null,
   settings: { reminderMin: 15, name: "Spike" }
 });
 let state;
 try { state = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || "{}")); }
 catch { state = defaults(); }
+// Remove saved data from features that no longer exist (Order Builder)
+if (state && (state.orders !== undefined || state.orderDraft !== undefined)) { delete state.orders; delete state.orderDraft; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
 const subs = new Set();
 export const store = {
   get: () => state,

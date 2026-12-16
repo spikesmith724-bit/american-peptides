@@ -5,7 +5,6 @@ import * as calculator from "./views/calculator.js";
 import * as planner from "./views/planner.js";
 import * as mystack from "./views/mystack.js";
 import * as research from "./views/research.js";
-import * as order from "./views/order.js";
 import * as learn from "./views/learn.js";
 import * as library from "./views/library.js";
 import { LIBRARY } from "./content/library.js";
@@ -19,7 +18,6 @@ const routes = [
   [/^\/planner$/, planner.render, "planner"],
   [/^\/my-stack$/, mystack.render, "mystack"],
   [/^\/research(?:\/([\w-]+))?(?:\/(\d+))?$/, research.render, "research"],
-  [/^\/order-builder$/, order.render, "order"],
   [/^\/library$/, library.render, "library"],
   [/^\/learn(?:\/([\w-]+))?$/, learn.render, "learn"],
   [/^\/assistant$/, assistant.render, "assistant"],

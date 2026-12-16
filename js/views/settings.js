@@ -8,7 +8,7 @@ export function render(el) {
    <div class="card"><div class="card-title">${ico("gear")}<h3 class="h3">Profile</h3></div><label class="f">Display name</label><input class="in" id="nm" value="${esc(s.settings.name || "")}">
     <label class="f">Theme</label><div class="muted small">Dark mode is always on.</div></div>
    <div class="card"><div class="card-title">${ico("shield")}<h3 class="h3">Backup & restore</h3></div>
-    <p class="muted small">${s.vials.length} vials · ${s.logs.length} log entries · ${s.schedule.length} scheduled · ${s.stacks.length} protocols · ${s.orders.length} research lists</p>
+    <p class="muted small">${s.vials.length} vials · ${s.logs.length} log entries · ${s.schedule.length} scheduled · ${s.stacks.length} protocols</p>
     <div class="row"><button class="btn primary" id="bk">${icon("download")} Download backup</button><label class="btn">${icon("upload")} Restore<input type="file" id="rs" accept="application/json,.json" hidden></label></div>
     <hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><button class="btn redbtn" id="clr">${icon("trash")} Clear all data</button></div>
   </div>
@@ -20,7 +20,7 @@ export function render(el) {
 }
 export function about(el) {
   el.innerHTML = `<div class="card article" style="max-width:760px;margin:0 auto"><img src="icons/logo-full.svg" alt="American Peptides" style="width:100%;max-width:420px;display:block;margin:0 auto 16px"><h1 class="h2">About American Peptides</h1>
-  <p>American Peptides is a research and planning toolkit: a reconstitution calculator, vial vault, dose tracker, schedule, stack planner, research map, order builder and learning hub.</p>
+  <p>American Peptides is a research and planning toolkit: a reconstitution calculator, vial vault, dose tracker, schedule, stack planner, research map and learning hub.</p>
   <h3 class="h3">Disclaimer</h3><p>For research and educational purposes only. This app is <b>not medical advice</b>. It doesn't diagnose, treat or recommend doses or uses. All calculations come from values you enter. Always verify vial labels, concentrations and syringe markings, and talk to a licensed medical professional about any health decision.</p>
   <h3 class="h3">Privacy</h3><p>No accounts and no tracking. Your data stays in this browser's local storage. Use Settings to back it up or restore it.</p>
 </div>`;
