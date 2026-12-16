@@ -34,7 +34,7 @@ export function render(el) {
   let busy = false;
   async function send(text) {
     text = text.trim(); if (!text || busy) return; busy = true;
-    bubble("user", text); history.push({ role: "user", text });
+    bubble("user", text); history.push({ role: "user", text }); $("#starters", el).classList.add("hide");
     const r = await ask(text, history.map(h => ({ role: h.role, text: h.text || h.html })));
     history.push({ role: "bot", ...r, related: (r.related || []).map(x => ({ q: x.q })) });
     await renderReply(r, true); busy = false;
@@ -43,6 +43,7 @@ export function render(el) {
   $("#starters", el).innerHTML = STARTERS.map(s => '<button class="chip" style="font-size:13px" data-q="' + esc(s) + '">' + esc(s) + '</button>').join("");
   $("#starters", el).addEventListener("click", e => { const b = e.target.closest("[data-q]"); if (b) send(b.dataset.q); });
   $("#cf", el).onsubmit = (e) => { e.preventDefault(); const i = $("#ci", el); send(i.value); i.value = ""; };
+  if (history.length) $("#starters", el).classList.add("hide");
   if (!history.length) renderReply({ html: "Hey Spike, I'm <b>Liberty</b> 🇺🇸, your built-in guide (not AI). Ask me about reconstitution, syringe units, storage or COAs, or give me numbers like <b>“5 mg in 2 mL, 250 mcg dose”</b> and I'll work out the draw.", related: [], actions: [] }, false);
   else history.forEach(h => h.role === "user" ? bubble("user", h.text) : renderReply(h, false));
 }

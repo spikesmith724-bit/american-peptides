@@ -25,7 +25,7 @@ export function render(el) {
   el.innerHTML = `
   <section class="lhero">
     <div class="lh-chip" aria-hidden="true">250 mcg<b>10 UNITS</b><div class="bar"><i></i></div></div>
-    #{heroArt.replace('class="hero-art"', 'class="lh-art"')}
+    ${heroArt.replace('class="hero-art"', 'class="lh-art"')}
     <div class="eyebrow" style="position:relative;z-index:1">American Peptides</div>
     <h1 class="lh-title">${words("Peptides Work—", "hot", 0)}<br>${words("Until the Math", "", 0.35)}<br><span class="w freak redw" style="animation-delay:.8s">Freaks</span> ${words("You Out", "", 0.95)}</h1>
     <div class="lh-body">

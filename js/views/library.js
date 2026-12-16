@@ -6,7 +6,7 @@ export function render(el, _p, query) {
   el.innerHTML = `<div class="page-head"><div><div class="eyebrow">Peptide Library</div><h1 class="h2" style="margin-top:8px">Reference <span class="glow-text">protocols</span></h1><p class="sub">${LIBRARY.length} peptides, blends and bioregulators with vial size, BAC water, commonly referenced dose and the U-100 draw. Every row is checked against the math.</p></div></div>
   <div class="notice" style="margin-bottom:12px">${esc(LIB_NOTE)}</div>
   <input class="in" id="lq" placeholder="Search peptides, focus, category…" value="${esc(q)}">
-  <div class="chips" id="lcats" style="margin:12px 0 14px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px">${["All", ...CATEGORIES].map(c => '<button class="chip" style="white-space:nowrap" data-c="' + c + '">' + (CAT_ICON[c] ? CAT_ICON[c] + " " : "") + c + '</button>').join("")}</div>
+  <div class="chips" id="lcats" style="margin:12px 0 14px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px">${["All", ...CATEGORIES].map(c => '<button class="chip" style="white-space:nowrap;flex-shrink:0" data-c="' + c + '">' + (CAT_ICON[c] ? CAT_ICON[c] + " " : "") + c + '</button>').join("")}</div>
   <div class="muted small" id="lcount" style="margin-bottom:10px"></div>
   <div class="grid g2" id="lgrid"></div>`;
   const card = (e) => { const ch = check(e);
