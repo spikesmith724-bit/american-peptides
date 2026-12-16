@@ -6,7 +6,6 @@ import * as planner from "./views/planner.js";
 import * as mystack from "./views/mystack.js";
 import * as research from "./views/research.js";
 import * as order from "./views/order.js";
-import * as vendors from "./views/vendors.js";
 import * as learn from "./views/learn.js";
 import * as library from "./views/library.js";
 import { LIBRARY } from "./content/library.js";
@@ -21,7 +20,6 @@ const routes = [
   [/^\/my-stack$/, mystack.render, "mystack"],
   [/^\/research(?:\/([\w-]+))?(?:\/(\d+))?$/, research.render, "research"],
   [/^\/order-builder$/, order.render, "order"],
-  [/^\/vendors(?:\/([\w-]+))?$/, vendors.render, "vendors"],
   [/^\/library$/, library.render, "library"],
   [/^\/learn(?:\/([\w-]+))?$/, learn.render, "learn"],
   [/^\/assistant$/, assistant.render, "assistant"],
@@ -81,7 +79,6 @@ function paletteItems() {
     { label: "Calculator · Vials vault", k: "Tool", icon: "vial", go: "#/calculator/vials" },
     { label: "Calculator · Dose tracker", k: "Tool", icon: "log", go: "#/calculator/tracker" },
     { label: "Calculator · Schedule", k: "Tool", icon: "cal", go: "#/calculator/schedule" },
-    { label: "Compare vendors", k: "Tool", icon: "compare", go: "#/vendors/compare" },
     { label: "Notifications", k: "Page", icon: "bell", go: "#/notifications" },
     { label: "Settings · Backup & restore", k: "Page", icon: "gear", go: "#/settings" },
     { label: "About & disclaimer", k: "Page", icon: "info", go: "#/about" });

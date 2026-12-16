@@ -2,9 +2,8 @@ import { $, $$, esc, fmt, num, icon, ico, toast, prettyDate } from "../util.js";
 import { store, uid } from "../store.js";
 import { AREAS, VIAL_SIZES, DISCLAIMER } from "../data.js";
 import { perWeek, weeksOf } from "./planner.js";
-import { loadVendors } from "./vendors.js";
 
-const STEPS = ["Start", "Goals", "Compounds", "Plan", "Vendors"];
+const STEPS = ["Start", "Goals", "Compounds", "Plan", "List"];
 export function render(el) {
   const s = store.get();
   const d = s.orderDraft ? JSON.parse(JSON.stringify(s.orderDraft)) : { step: 0, goals: [], picks: [], plan: {} };
@@ -31,7 +30,7 @@ export function render(el) {
         return `<div class="item" style="flex-direction:column;align-items:stretch" data-n="${esc(n)}"><div class="row between"><div class="t">${esc(n)}</div><span class="tag${need ? "" : " red"}"><b data-need>${need}</b>&nbsp;vial(s)</span></div>
         <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label class="f">mg per week</label><input class="in" data-f="perWeekMg" inputmode="decimal" value="${p.perWeekMg}"></div><div><label class="f">Weeks</label><input class="in" data-f="weeks" inputmode="decimal" value="${p.weeks}"></div></div>
         <label class="f">Vial size (mg)</label><div class="chips">${VIAL_SIZES.map(v => '<button class="chip' + (+p.vialMg === v ? " on" : "") + '" data-vs="' + v + '">' + v + '</button>').join("")}</div>${fp ? '<div class="muted small" style="margin-top:6px">★ From planner</div>' : ''}</div>`; }).join("") + "</div>"; save(); }
-    if (d.step === 4) body = `<div class="eyebrow">Step 5 · Vendors & list</div><h2 class="h2" style="margin:8px 0">Your research list</h2><div id="sum"></div>
+    if (d.step === 4) body = `<div class="eyebrow">Step 5 · Research list</div><h2 class="h2" style="margin:8px 0">Your research list</h2><div id="sum"></div>
       <div class="row noprint" style="margin-top:14px"><input class="in" id="oname" value="${esc(d.name || "Research list " + new Date().toLocaleDateString())}" style="flex:1"><button class="btn primary" id="saveO">${icon("check")} Save list</button><button class="btn" onclick="window.print()">${icon("print")} Print</button></div>`;
     el.innerHTML = `<div style="max-width:760px;margin:0 auto"><div class="row between noprint" style="margin-bottom:10px"><a href="#/" class="muted small">← Home</a><span class="muted small">Progress saved on this device</span></div>${steps}
      <div class="card">${body}${d.step > 0 ? '<div class="row between noprint" style="margin-top:18px"><button class="btn ghost" data-prev>' + icon("back") + ' Back</button>' + (d.step < 4 ? '<button class="btn primary" data-next>Next ' + icon("arrow") + '</button>' : '<button class="btn ghost" data-restart>Start over</button>') + '</div>' : ''}</div>
@@ -50,16 +49,14 @@ export function render(el) {
     if (d.step === 4) summary();
   }
   async function summary() {
-    const vs = await loadVendors();
-    const rows = d.picks.map(n => { const p = d.plan[n] || { perWeekMg: 0, weeks: pWeeks, vialMg: 10 }; const total = num(p.perWeekMg) * num(p.weeks); return { name: n, perWeekMg: p.perWeekMg, weeks: p.weeks, vialMg: p.vialMg, total, vials: Math.ceil(total / num(p.vialMg)) || 0,
-      vendors: vs.filter(v => v.products.some(x => x.name === n)).map(v => v.name) }; });
+    const rows = d.picks.map(n => { const p = d.plan[n] || { perWeekMg: 0, weeks: pWeeks, vialMg: 10 }; const total = num(p.perWeekMg) * num(p.weeks); return { name: n, perWeekMg: p.perWeekMg, weeks: p.weeks, vialMg: p.vialMg, total, vials: Math.ceil(total / num(p.vialMg)) || 0 }; });
     d._rows = rows;
     const sum = $("#sum", el); if (!sum) return;
-    sum.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Compound</th><th>Vial</th><th>Total</th><th>Qty</th><th>Listed by</th></tr></thead><tbody>
-     ${rows.map(r => '<tr><td><b>' + esc(r.name) + '</b></td><td>' + fmt(num(r.vialMg), 2) + ' mg</td><td>' + (r.total ? fmt(r.total, 2) + ' mg' : '—') + '</td><td class="blue"><b>' + r.vials + '</b></td><td class="small">' + (r.vendors.length ? r.vendors.map(esc).join(", ") : '<span class="muted">—</span>') + '</td></tr>').join("")}
-     </tbody></table></div><p class="muted small">Total vials: <b style="color:#fff">${rows.reduce((a, r) => a + r.vials, 0)}</b> · Vendor matches come from vendors.json (example placeholders). <a href="#/vendors/compare">Compare vendors</a></p>`;
+    sum.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Compound</th><th>Vial</th><th>Total</th><th>Qty</th></tr></thead><tbody>
+     ${rows.map(r => '<tr><td><b>' + esc(r.name) + '</b></td><td>' + fmt(num(r.vialMg), 2) + ' mg</td><td>' + (r.total ? fmt(r.total, 2) + ' mg' : '—') + '</td><td class="blue"><b>' + r.vials + '</b></td></tr>').join("")}
+     </tbody></table></div><p class="muted small">Total vials: <b style="color:#fff">${rows.reduce((a, r) => a + r.vials, 0)}</b></p>`;
     $("#saveO", el).onclick = () => { const name = $("#oname", el).value || "Research list"; d.name = name;
-      store.set(st => ({ orders: [{ id: uid(), name, date: new Date().toISOString().slice(0, 10), rows: rows.map(({ vendors, ...r }) => r) }, ...st.orders.filter(o => o.name !== name)] })); save(); toast("Research list saved"); };
+      store.set(st => ({ orders: [{ id: uid(), name, date: new Date().toISOString().slice(0, 10), rows: rows.map(r => r) }, ...st.orders.filter(o => o.name !== name)] })); save(); toast("Research list saved"); };
   }
   draw();
 }

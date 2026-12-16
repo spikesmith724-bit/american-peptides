@@ -7,7 +7,6 @@ export const NAV = [
   { id: "research", path: "/research", label: "Research", icon: "research" },
   { id: "library", path: "/library", label: "Library", icon: "vial" },
   { id: "order", path: "/order-builder", label: "Order Builder", icon: "cart" },
-  { id: "vendors", path: "/vendors", label: "Vendors", icon: "store" },
   { id: "learn", path: "/learn", label: "Learn", icon: "learn" },
   { id: "assistant", path: "/assistant", label: "Liberty Guide", icon: "ai" },
 ];

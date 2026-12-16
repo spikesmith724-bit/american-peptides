@@ -68,7 +68,6 @@ export function render(el) {
     ${link("flask", "How to Reconstitute", "4 steps, peptide math, FAQ", "#/learn/how-to-reconstitute")}
     ${link("stack", "My Stack", "Active protocol and inventory", "#/my-stack")}
     ${link("cart", "Order Builder", "Guided research list with vial math", "#/order-builder")}
-    ${link("store", "Vendor Directory", "Profiles, price sheets, COAs, compare", "#/vendors")}
     ${link("learn", "Learn", "Reconstitution, units, storage, COAs", "#/learn")}
     ${link("bell", "Notifications", "Reminders & updates", "#/notifications")}
     ${link("gear", "Settings", "Backup, restore, clear data", "#/settings")}
