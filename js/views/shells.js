@@ -16,7 +16,7 @@ export function notifications(el) {
   $("#nList", el).innerHTML = up.length ? up.map(o => '<div class="item"><div class="grow"><div class="t">' + esc(o.compound) + '</div><div class="s">' + prettyDate(o.date) + ' · ' + esc(o.time) + (doseText(o) ? ' · ' + esc(doseText(o)) : '') + '</div></div></div>').join("") : '<div class="empty">No reminders coming up. <a href="#/calculator/reminders">Set one</a>.</div>';
 }
 export function more(el) {
-  const items = NAV.filter(n => !["home", "calculator", "planner", "research"].includes(n.id)).concat([{ id: "notifications", path: "/notifications", label: "Notifications", icon: "bell" }, { id: "settings", path: "/settings", label: "Settings & backup", icon: "gear" }, { id: "about", path: "/about", label: "About", icon: "info" }]);
+  const items = [{ id: "encyclopedia", path: "/encyclopedia", label: "Encyclopedia & Catalog", icon: "learn" }].concat(NAV.filter(n => !["home", "calculator", "planner", "research"].includes(n.id)), [{ id: "notifications", path: "/notifications", label: "Notifications", icon: "bell" }, { id: "settings", path: "/settings", label: "Settings & backup", icon: "gear" }, { id: "about", path: "/about", label: "About", icon: "info" }]);
   const au = auth.get();
   if (au.user) items.unshift({ id: "account", path: "/account", label: "Account", icon: "shield" });
   if (au.admin) items.unshift({ id: "admin", path: "/admin", label: "Admin approvals" + (au.pending ? " (" + au.pending + " pending)" : ""), icon: "gear" });

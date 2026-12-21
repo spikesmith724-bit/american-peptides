@@ -7,6 +7,7 @@ import * as mystack from "./views/mystack.js";
 import * as research from "./views/research.js";
 import * as learn from "./views/learn.js";
 import * as library from "./views/library.js";
+import * as encyclopedia from "./views/encyclopedia.js";
 import { LIBRARY } from "./content/library.js";
 import * as assistant from "./views/assistant.js";
 import * as shells from "./views/shells.js";
@@ -28,6 +29,7 @@ const routes = [
   [/^\/my-stack$/, mystack.render, "mystack"],
   [/^\/research(?:\/([\w-]+))?(?:\/(\d+))?$/, research.render, "research"],
   [/^\/library$/, library.render, "library"],
+  [/^\/encyclopedia(?:\/([\w-]+))?(?:\/([\w-]+))?$/, encyclopedia.render, "encyclopedia"],
   [/^\/progress$/, progress.render, "progress"],
   [/^\/learn(?:\/([\w-]+))?$/, learn.render, "learn"],
   [/^\/assistant$/, assistant.render, "assistant"],
@@ -145,12 +147,25 @@ function paletteItems() {
     pub.push({ label: "Member Sign In / Request Access", k: "Members", icon: "shield", go: "#/signin" }, { label: "Share with a friend", k: "Share", icon: "ext", go: "#/calculator", share: true });
     return pub;
   }
+  items.push(
+    { label: "Peptide Encyclopedia & Catalog", k: "Page", icon: "learn", go: "#/encyclopedia" },
+    { label: "Product Price Catalog (191 items)", k: "Catalog", icon: "vial", go: "#/encyclopedia/catalog" },
+    { label: "Study & Chemistry Guide", k: "Guide", icon: "flask", go: "#/encyclopedia/guide" }
+  );
+  const enc = encyclopedia.getEncyclopediaSync();
+  if (enc) {
+    enc.profiles.forEach(p => items.push({ label: p.name + " (" + p.code + ")", k: "Encyclopedia · " + p.badge, icon: "learn", go: "#/encyclopedia/profile/" + p.id }));
+    enc.catalog.categories.forEach(c => c.items.forEach(it => items.push({ label: it.sku + " · " + it.product + " — " + it.profileName, k: "Price · $" + it.kitPrice.toFixed(0), icon: "vial", go: "#/encyclopedia/profile/" + it.profileId })));
+  }
   items.push({ label: "Share with a friend", k: "Share", icon: "ext", go: location.hash || "#/", share: true });
   return items;
 }
 let pItems = [], pSel = 0;
 function openPalette() {
   const p = $("#palette"); p.hidden = false; const inp = $("#paletteInput"); inp.value = ""; renderPalette(""); setTimeout(() => inp.focus(), 20);
+  if (auth.unlocked() && !encyclopedia.getEncyclopediaSync()) {
+    encyclopedia.loadEncyclopedia().then(() => { if (!$("#palette").hidden) renderPalette($("#paletteInput").value); }).catch(() => {});
+  }
 }
 function closePalette() { $("#palette").hidden = true; }
 function score(label, q) {

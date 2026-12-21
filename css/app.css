@@ -567,3 +567,69 @@ details[open] summary::before{content:"▾ "}
 .wt-import summary{cursor:pointer;font-weight:600;padding:8px 0}
 .seg.sm button{padding:4px 10px;font-size:12px}
 @media(max-width:380px){.wt-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---- v1.1.8: Encyclopedia & Price Catalog ---- */
+.enc-tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:6px;margin-bottom:14px}
+.enc-tab{flex:0 0 auto;padding:9px 14px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--muted);font:600 13px var(--cond);letter-spacing:.05em;text-transform:uppercase;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.enc-tab:hover{color:#fff;border-color:rgba(63,208,255,.45)}
+.enc-tab.on{background:rgba(30,144,255,.18);border-color:rgba(63,208,255,.65);color:#fff;box-shadow:0 0 18px rgba(30,144,255,.22)}
+.enc-chips{margin:10px 0 6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+.enc-chips .chip{white-space:nowrap;flex-shrink:0}
+.enc-card{display:flex;flex-direction:column;text-decoration:none;color:inherit;transition:transform .16s,border-color .16s}
+.enc-card:hover{transform:translateY(-2px);border-color:rgba(63,208,255,.45)}
+.enc-code{display:inline-flex;align-items:center;padding:3px 8px;border-radius:7px;font:700 11px var(--mono,monospace);letter-spacing:.05em;background:rgba(255,255,255,.08);border:1px solid var(--line2);color:#fff}
+.enc-badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font:600 11px var(--cond);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.enc-b-green{background:rgba(34,197,94,.16);border:1px solid rgba(74,222,128,.45);color:#86efac}
+.enc-b-blue{background:rgba(30,144,255,.16);border:1px solid rgba(63,208,255,.45);color:#7dd3fc}
+.enc-b-amber{background:rgba(245,158,11,.16);border:1px solid rgba(251,191,36,.45);color:#fcd34d}
+.enc-b-red{background:rgba(239,68,68,.16);border:1px solid rgba(248,113,113,.45);color:#fca5a5}
+.enc-b-slate{background:rgba(148,163,184,.16);border:1px solid rgba(148,163,184,.4);color:#cbd5e1}
+.enc-excerpt{margin:8px 0 12px;font-size:13.5px;line-height:1.45;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.enc-meta-pills{margin-top:auto;display:flex;flex-wrap:wrap;gap:6px}
+.enc-pill{font:600 11.5px var(--cond);letter-spacing:.04em;padding:3px 8px;border-radius:8px;border:1px solid var(--line2);background:rgba(0,0,0,.28)}
+.enc-pill.price{color:#86efac;border-color:rgba(74,222,128,.35)}
+.enc-pill.proto{color:#7dd3fc;border-color:rgba(63,208,255,.35)}
+.enc-crumb{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.enc-hero{margin-bottom:14px}
+.enc-badges{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.enc-ch{font-size:12px;color:var(--muted)}
+.enc-bottom{margin-top:14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(63,208,255,.35);background:rgba(30,144,255,.08)}
+.enc-bottom b{display:block;font:600 11px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:#3fd0ff;margin-bottom:4px}
+.enc-bottom p{margin:0;font-size:14.5px;line-height:1.5;color:#fff}
+.enc-sec{margin-top:14px}
+.enc-p{margin:8px 0 0;font-size:14.5px;line-height:1.62;color:#dbe7f5}
+.enc-price-card{border-color:rgba(74,222,128,.3)}
+.enc-price-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.enc-price-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.26);text-decoration:none;color:inherit}
+.enc-price-row.link:hover{border-color:rgba(63,208,255,.45)}
+.enc-price-l{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.enc-price-r{display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0}
+.enc-sku{font:700 11px var(--mono,monospace);padding:2px 7px;border-radius:6px;background:rgba(63,208,255,.12);border:1px solid rgba(63,208,255,.3);color:#7dd3fc;flex-shrink:0}
+.enc-kit{font:700 15.5px var(--cond);color:#86efac;letter-spacing:.02em}
+.enc-combo-wrap{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.enc-proto-stack{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.enc-proto{padding:12px;border-radius:14px;border:1px solid var(--line2);background:rgba(0,0,0,.22)}
+.enc-chem-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.enc-chem-row{padding:9px 11px;border-radius:11px;border:1px solid var(--line);background:rgba(0,0,0,.24);min-width:0}
+.enc-chem-row span{display:block;font:600 10.5px var(--cond);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.enc-chem-row b{display:block;margin-top:3px;font-size:13.5px;font-weight:500;color:#eef5ff;word-break:break-word}
+.enc-chem-note{margin-top:10px;padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:rgba(0,0,0,.22)}
+.enc-chem-note.blue{border-color:rgba(63,208,255,.3);background:rgba(30,144,255,.07)}
+.enc-chem-note b{display:block;font:600 11px var(--cond);letter-spacing:.07em;text-transform:uppercase;color:#7dd3fc}
+.enc-chem-note p{margin:4px 0 0;font-size:13.5px;line-height:1.5;color:#dbe7f5}
+.enc-sources{margin:10px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.5;color:var(--muted)}
+.enc-sources a{color:#7dd3fc;word-break:break-all}
+.enc-cat-card{margin-top:14px}
+.enc-cat-rows{display:flex;flex-direction:column;gap:8px}
+.enc-cat-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.24)}
+.enc-cat-main{min-width:0;flex:1}
+.enc-cat-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.enc-cat-prod{font-size:14.5px;color:#fff}
+.enc-cat-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.enc-cat-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.enc-act{display:inline-flex;align-items:center;padding:3px 9px;border-radius:7px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:#cbd5e1;font:600 11.5px var(--cond);letter-spacing:.04em;text-transform:uppercase;text-decoration:none;cursor:pointer}
+.enc-act:hover{color:#fff;border-color:rgba(63,208,255,.5);background:rgba(30,144,255,.15)}
+.enc-cat-prices{display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0}
+.enc-guide-secs{display:flex;flex-direction:column;gap:16px;margin-top:14px}
+.enc-guide-item{padding-top:14px;border-top:1px solid var(--line)}
+@media(max-width:640px){.enc-chem-grid{grid-template-columns:1fr}}

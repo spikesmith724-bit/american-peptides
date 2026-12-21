@@ -56,6 +56,7 @@ export function render(el) {
     ${tool("calc", "Peptide Calculator", "Reconstitution math, syringe visual, vial vault, tracker and schedule.", "#/calculator")}
     ${tool("planner", "Stack Planner", "Build a weekly protocol and export a sharp poster or calendar file.", "#/planner")}
     ${tool("research", "Research Tool", "Explore 10 goal areas and jump straight to PubMed.", "#/research")}
+    ${tool("learn", "Peptide Encyclopedia & Catalog", "88 in-depth profiles, chemistry, studies, linked protocols and 191-item price catalog.", "#/encyclopedia", "New")}
     ${tool("ai", "Liberty Guide", "Built-in helper for reconstitution, units, storage and app how-tos.", "#/assistant", "Built-in guide")}
   </section>
 
