@@ -633,3 +633,27 @@ details[open] summary::before{content:"▾ "}
 .enc-guide-secs{display:flex;flex-direction:column;gap:16px;margin-top:14px}
 .enc-guide-item{padding-top:14px;border-top:1px solid var(--line)}
 @media(max-width:640px){.enc-chem-grid{grid-template-columns:1fr}}
+
+/* ---- v1.1.9: Library with full research + per-vial pricing ---- */
+.lib-kind{display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;font:600 10.5px var(--cond);letter-spacing:.06em;text-transform:uppercase;color:#7dd3fc;border:1px solid rgba(63,208,255,.3);background:rgba(30,144,255,.08);vertical-align:middle}
+.lib-kind.enc{color:#fcd34d;border-color:rgba(251,191,36,.35);background:rgba(245,158,11,.08)}
+.lib-enc-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px}
+.lib-prices{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.lib-prices .enc-price-list{margin-top:8px}
+.lib-prices .enc-price-r{flex-direction:row;align-items:baseline;gap:5px}
+.lib-prices .enc-kit{font-size:16.5px}
+.enc-price-r .enc-kit{font-size:17px}
+.lib-comp{margin-top:10px;padding:10px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.18)}
+.lib-comp .lib-enc-head{margin-top:0}
+.lib-linked{margin-top:12px}
+.lib-linked-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.22);margin-top:6px}
+.lib-linked-row a{color:#dbeafe;text-decoration:none;min-width:0}
+.lib-linked-acts{display:flex;gap:6px;flex-shrink:0}
+.lib-research{margin-top:12px;border-radius:12px;border:1px solid rgba(63,208,255,.3);background:rgba(30,144,255,.05)}
+.lib-research>summary{cursor:pointer;list-style:none;padding:11px 12px;font:600 13px var(--cond);letter-spacing:.06em;text-transform:uppercase;color:#7dd3fc;display:flex;justify-content:space-between;align-items:center}
+.lib-research>summary::-webkit-details-marker{display:none}
+.lib-research>summary::after{content:"▾";transition:transform .15s}
+.lib-research[open]>summary::after{transform:rotate(180deg)}
+.lib-research-body{padding:0 12px 12px}
+.lib-research-body .enc-sec{margin-top:12px}
+.lib-rsec{padding-top:10px;border-top:1px solid var(--line)}

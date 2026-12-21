@@ -2,7 +2,7 @@ import { $, $$, esc, fmt, icon } from "../util.js";
 import { LIBRARY, check, doseLabel, amountLabel, calcLink } from "../content/library.js";
 import { itemFromLib, reviewSheet, libDefaults, libIndex } from "../features/planlink.js";
 
-const DATA_URL = "data/encyclopedia.json?v=18";
+const DATA_URL = "data/encyclopedia.json?v=19";
 let _data = null, _inflight = null;
 
 export function getEncyclopediaSync() { return _data; }
@@ -43,9 +43,11 @@ const CAT_ICON = {
 };
 
 const usd = (n) => "$" + Number(n).toFixed(2);
+export { BADGE_CLS, usd };
+export function buildSkuMap(data) { return _buildSkuMap(data); }
 const libByName = (name) => LIBRARY.find(e => e.n === name) || null;
 
-function buildSkuMap(data) {
+function _buildSkuMap(data) {
   const m = new Map();
   for (const cat of data.catalog.categories) {
     for (const it of cat.items) m.set(it.sku, { ...it, categoryName: cat.name, categoryId: cat.id });
@@ -105,20 +107,20 @@ function renderProfile(el, data, skuMap, profileId) {
   const pricingCard = (directItems.length || comboItems.length) ? `<div class="card enc-sec enc-price-card">
     <div class="row between" style="align-items:center;gap:8px;flex-wrap:wrap">
       <div>
-        <div class="eyebrow">Product Pricing · 10 Vials / Kit</div>
+        <div class="eyebrow">Product Pricing · Per Vial</div>
         <h3 class="h3" style="margin-top:6px">${esc(p.name)} Catalog Sizes</h3>
       </div>
       <a class="btn sm ghost" href="#/encyclopedia/catalog">Full catalog</a>
     </div>
     ${directItems.length ? `<div class="enc-price-list">${directItems.map(it => `<div class="enc-price-row">
       <div class="enc-price-l"><span class="enc-sku">${esc(it.sku)}</span><b>${esc(it.product)}</b></div>
-      <div class="enc-price-r"><b class="enc-kit">${usd(it.kitPrice)}</b><span class="muted small">${usd(it.vialPrice)} / vial</span></div>
+      <div class="enc-price-r"><b class="enc-kit">${usd(it.vialPrice)}</b><span class="muted small">/ vial</span></div>
     </div>`).join("")}</div>` : ""}
     ${comboItems.length ? `<div class="enc-combo-wrap">
       <div class="muted small" style="font-weight:600;margin-bottom:6px">Also in blends &amp; combos</div>
       <div class="enc-price-list">${comboItems.map(it => `<a class="enc-price-row link" href="#/encyclopedia/profile/${esc(it.profileId)}">
         <div class="enc-price-l"><span class="enc-sku">${esc(it.sku)}</span><b>${esc(it.product)}</b><span class="muted small">· ${esc(it.profileName)}</span></div>
-        <div class="enc-price-r"><b class="enc-kit">${usd(it.kitPrice)}</b><span class="muted small">${usd(it.vialPrice)} / vial</span></div>
+        <div class="enc-price-r"><b class="enc-kit">${usd(it.vialPrice)}</b><span class="muted small">/ vial</span></div>
       </a>`).join("")}</div>
     </div>` : ""}
     <div class="muted small" style="margin-top:10px">${esc(data.catalog.disclaimer)}</div>
@@ -189,7 +191,7 @@ function renderProfilesTab(body, data, skuMap, query) {
 
   const card = (p) => {
     const items = p.catalogCodes.map(s => skuMap.get(s)).filter(Boolean);
-    const minP = items.length ? Math.min(...items.map(x => x.kitPrice)) : null;
+    const minP = items.length ? Math.min(...items.map(x => x.vialPrice)) : null;
     const hasProto = p.protocols && p.protocols.length > 0;
     return `<a class="card enc-card" href="#/encyclopedia/profile/${esc(p.id)}">
       <div class="row between" style="align-items:center;gap:6px">
@@ -200,7 +202,7 @@ function renderProfilesTab(body, data, skuMap, query) {
       <div class="muted small" style="margin-top:2px">${esc(CH_SHORT[p.chapter] || p.chapterTitle)}</div>
       <p class="enc-excerpt">${esc(p.bottomLine || p.origin)}</p>
       <div class="enc-meta-pills">
-        ${items.length ? '<span class="enc-pill price">' + items.length + ' size' + (items.length > 1 ? 's' : '') + ' · from ' + usd(minP) + '</span>' : ''}
+        ${items.length ? '<span class="enc-pill price">' + items.length + ' size' + (items.length > 1 ? 's' : '') + ' · from ' + usd(minP) + ' / vial</span>' : ''}
         ${hasProto ? '<span class="enc-pill proto">Protocol ✓</span>' : ''}
       </div>
     </a>`;
@@ -261,8 +263,8 @@ function renderCatalogTab(body, data, query) {
         </div>
       </div>
       <div class="enc-cat-prices">
-        <b class="enc-kit">${usd(it.kitPrice)}</b>
-        <span class="muted small">${usd(it.vialPrice)} / vial</span>
+        <b class="enc-kit">${usd(it.vialPrice)}</b>
+        <span class="muted small">/ vial</span>
       </div>
     </div>`;
   };
@@ -285,7 +287,7 @@ function renderCatalogTab(body, data, query) {
         <div class="enc-cat-rows">${items.map(rowHtml).join("")}</div>
       </div>`);
     }
-    $("#ccount", body).textContent = totalShown + " of " + data.catalog.totalItems + " catalog items · USD (10 vials / kit)";
+    $("#ccount", body).textContent = totalShown + " of " + data.catalog.totalItems + " catalog items · USD per vial";
     $("#clist", body).innerHTML = blocks.join("") || '<div class="empty">No catalog items match that search.</div>';
   };
 
@@ -346,7 +348,7 @@ export function render(el, params, query) {
         <div>
           <div class="eyebrow">American Peptides</div>
           <h1 class="h2" style="margin-top:8px">Peptide <span class="glow-text">Encyclopedia</span> &amp; Catalog</h1>
-          <p class="sub">${data.profiles.length} in-depth compound profiles with linked protocols, chemistry, study findings, and the complete ${data.catalog.totalItems}-item kit &amp; per-vial price catalog.</p>
+          <p class="sub">${data.profiles.length} in-depth compound profiles with linked protocols, chemistry, study findings, and the complete ${data.catalog.totalItems}-item price catalog (price per vial).</p>
         </div>
       </div>
       <div class="enc-tabs" role="tablist">
@@ -365,4 +367,34 @@ export function render(el, params, query) {
     el.innerHTML = `<div class="card"><h2 class="h2">Could not load Encyclopedia</h2><p class="muted" style="margin-top:8px">${esc(err.message)}</p></div>`;
   });
   return () => { dead = true; };
+}
+
+/* ---------- shared: full research sections (used by Library drawers) ---------- */
+export function researchSectionsHtml(p) {
+  const sec = (title, text) => text ? '<div class="enc-sec lib-rsec"><div class="eyebrow">' + esc(title) + '</div><p class="enc-p">' + esc(text) + '</p></div>' : "";
+  const c = p.chemistry || {};
+  const chemRows = (c.rows || []).map(r => '<div class="enc-chem-row"><span>' + esc(r.k) + '</span><b>' + esc(r.v) + '</b></div>').join("");
+  const chem = (chemRows || c.netCharge || c.means) ? '<div class="enc-sec lib-rsec"><div class="eyebrow">Chemistry</div>'
+    + (chemRows ? '<div class="enc-chem-grid">' + chemRows + '</div>' : '')
+    + (c.netCharge ? '<div class="enc-chem-note"><b>Net Charge / pI / GRAVY</b><p>' + esc(c.netCharge) + '</p></div>' : '')
+    + (c.means ? '<div class="enc-chem-note blue"><b>What the chemistry means</b><p>' + esc(c.means) + '</p></div>' : '') + '</div>' : "";
+  const src = (p.sources && p.sources.length) ? '<div class="enc-sec lib-rsec"><div class="eyebrow">Sources (' + p.sources.length + ')</div><ol class="enc-sources">' + p.sources.map(s => '<li>' + esc(s.text) + (s.url ? ' <a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + esc(s.url) + '</a>' : '') + '</li>').join("") + '</ol></div>' : "";
+  return (p.bottomLine ? '<div class="enc-bottom"><b>Bottom Line</b><p>' + esc(p.bottomLine) + '</p></div>' : "")
+    + (p.uncertain ? '<div class="notice" style="margin-top:10px"><b>Flagged as uncertain:</b> ' + esc(p.uncertain) + '</div>' : "")
+    + sec("Origin & History", p.origin) + sec("How It Works", p.mechanism) + sec("What the Studies Found", p.findings)
+    + sec("Why People Want It & What It\u2019s Marketed For", p.marketed) + sec("Side Effects, Risks & Open Questions", p.risks)
+    + sec("Legal & Regulatory Status", p.legal) + chem + src;
+}
+export function priceRowsHtml(p, skuMap) {
+  const direct = (p.catalogCodes || []).map(s => skuMap.get(s)).filter(Boolean);
+  const combo = (p.comboCatalogCodes || []).map(s => skuMap.get(s)).filter(Boolean);
+  if (!direct.length && !combo.length) return "";
+  const row = (it, link) => '<' + (link ? 'a href="#/library?q=' + encodeURIComponent(it.profileName.split(" (")[0]) + '"' : "div") + ' class="enc-price-row' + (link ? " link" : "") + '">'
+    + '<div class="enc-price-l"><span class="enc-sku">' + esc(it.sku) + '</span><b>' + esc(it.product) + '</b>' + (link ? '<span class="muted small">\u00b7 ' + esc(it.profileName) + '</span>' : '') + '</div>'
+    + '<div class="enc-price-r"><b class="enc-kit">' + usd(it.vialPrice) + '</b><span class="muted small">/ vial</span></div>'
+    + '</' + (link ? "a" : "div") + '>';
+  return '<div class="lib-prices"><div class="eyebrow">Price per vial</div>'
+    + (direct.length ? '<div class="enc-price-list">' + direct.map(it => row(it, false)).join("") + '</div>' : "")
+    + (combo.length ? '<div class="enc-combo-wrap"><div class="muted small" style="font-weight:600;margin-bottom:6px">Also in blends &amp; combos</div><div class="enc-price-list">' + combo.map(it => row(it, true)).join("") + '</div></div>' : "")
+    + '</div>';
 }

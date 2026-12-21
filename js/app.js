@@ -155,7 +155,7 @@ function paletteItems() {
   const enc = encyclopedia.getEncyclopediaSync();
   if (enc) {
     enc.profiles.forEach(p => items.push({ label: p.name + " (" + p.code + ")", k: "Encyclopedia · " + p.badge, icon: "learn", go: "#/encyclopedia/profile/" + p.id }));
-    enc.catalog.categories.forEach(c => c.items.forEach(it => items.push({ label: it.sku + " · " + it.product + " — " + it.profileName, k: "Price · $" + it.kitPrice.toFixed(0), icon: "vial", go: "#/encyclopedia/profile/" + it.profileId })));
+    enc.catalog.categories.forEach(c => c.items.forEach(it => items.push({ label: it.sku + " · " + it.product + " — " + it.profileName, k: "$" + it.vialPrice.toFixed(2) + " / vial", icon: "vial", go: "#/encyclopedia/profile/" + it.profileId })));
   }
   items.push({ label: "Share with a friend", k: "Share", icon: "ext", go: location.hash || "#/", share: true });
   return items;
