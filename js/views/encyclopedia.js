@@ -2,7 +2,7 @@ import { $, $$, esc, fmt, icon } from "../util.js";
 import { LIBRARY, check, doseLabel, amountLabel, calcLink } from "../content/library.js";
 import { itemFromLib, reviewSheet, libDefaults, libIndex } from "../features/planlink.js";
 
-const DATA_URL = "data/encyclopedia.json?v=19";
+const DATA_URL = "data/encyclopedia.json?v=20";
 let _data = null, _inflight = null;
 
 export function getEncyclopediaSync() { return _data; }
