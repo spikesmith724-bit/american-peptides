@@ -5,6 +5,7 @@ import { buildICS, BYDAY, untilStamp } from "../ics.js";
 import { itemDraw, unitLabel, drawText, libOptions } from "../features/planlink.js";
 import { LIBRARY } from "../content/library.js";
 import { itemFromLib, reviewSheet, libDefaults } from "../features/planlink.js";
+import { savePlannerPDF } from "../features/plannerpdf.js";
 
 const DN = ["M", "T", "W", "TH", "F", "SA", "SU"], DFULL = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const newItem = (name = "") => ({ id: uid(), name, dose: "", unit: "mcg", days: [1, 1, 1, 1, 1, 1, 1], timing: "AM", vialMg: "10", water: "2" });
@@ -18,13 +19,13 @@ export function render(el, _p, query = {}) {
   const s = store.get();
   const p = s.planner ? JSON.parse(JSON.stringify(s.planner)) : defaultPlanner();
   const save = () => store.set({ planner: p });
-  el.innerHTML = `<div class="page-head"><div><div class="eyebrow">Stack Planner</div><h1 class="h2" style="margin-top:8px">Build your <span class="glow-text">protocol</span></h1><p class="sub">Pick compounds, enter your own doses and days, and export a clean poster or calendar file.</p></div>
-    <div class="row noprint"><button class="btn sm" id="saveP">${icon("check")} Save</button><button class="btn sm" id="calP">${icon("cal")} Add to calendar</button><button class="btn sm primary" id="pngP">${icon("image")} Export PNG</button></div></div>
+  el.innerHTML = `<div class="page-head"><div><div class="eyebrow">Stack Planner</div><h1 class="h2" style="margin-top:8px">Build your <span class="glow-text">protocol</span></h1><p class="sub">Pick compounds, enter your own doses and days, and save it as a PDF, export a poster, or add it to your calendar.</p></div>
+    <div class="row noprint"><button class="btn sm" id="saveP">${icon("check")} Save</button><button class="btn sm" id="calP">${icon("cal")} Add to calendar</button><button class="btn sm" id="pngP">${icon("image")} Export PNG</button><button class="btn sm primary" id="pdfP">${icon("download")} Save as PDF</button></div></div>
   <div class="calc-layout" style="grid-template-columns:minmax(0,1fr)">
    <div class="grid" style="gap:14px" id="plannerGrid">
     <div class="grid g2" style="align-items:start">
      <div class="grid" style="gap:14px">
-      <div class="card"><h3 class="h3">How it works</h3><p class="muted small" style="margin:8px 0 0">① Pick a starter stack or add compounds ② Enter your doses, days & timing ③ Export the poster or add it to your calendar.</p></div>
+      <div class="card"><h3 class="h3">How it works</h3><p class="muted small" style="margin:8px 0 0">① Pick a starter stack or add compounds ② Enter your doses, days & timing ③ Tap <b>Save as PDF</b> to save or share it, export the poster, or add it to your calendar.</p></div>
       <div class="card"><label class="f" style="margin-top:0">Heading</label><input class="in" id="ph" value="${esc(p.heading)}"><label class="f">Sub-heading</label><input class="in" id="ps" value="${esc(p.sub)}"></div>
       <div class="card"><h3 class="h3">Protocol dates</h3><label class="f">Length</label><div class="chips" id="wkChips">${[5, 8, 12, 18].map(w => '<button class="chip" data-w="' + w + '">' + w + ' wk</button>').join("")}</div>
        <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px"><div><label class="f">Start</label><input class="in" type="date" id="pStart" value="${p.start}"></div><div><label class="f">End</label><input class="in" type="date" id="pEnd" value="${p.end}"></div></div>
@@ -86,6 +87,7 @@ export function render(el, _p, query = {}) {
     store.set(s2 => ({ stacks: existing ? s2.stacks.map(x => x.id === id ? rec : x) : [rec, ...s2.stacks], activeStackId: id })); protos(); toast("Saved & set as active stack ★"); };
   $("#calP", el).onclick = () => exportICS(p);
   $("#pngP", el).onclick = () => exportPNG(p);
+  $("#pdfP", el).onclick = (e) => savePlannerPDF(p, e.currentTarget);
   items(); poster(); protos();
   if (query.hl) { const i = p.items.findIndex(x => x.id === query.hl); const row = i >= 0 ? $("#items [data-i='" + i + "']", el) : null;
     if (row) { row.classList.add("hl"); setTimeout(() => row.scrollIntoView({ behavior: "smooth", block: "center" }), 80); setTimeout(() => row.classList.remove("hl"), 4000); }
