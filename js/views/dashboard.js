@@ -1,3 +1,4 @@
+import { shareButton } from "../features/share.js";
 import { $, esc, ico, icon, todayISO, fmt, toast, sheet } from "../util.js";
 import { dueOn, logDue, doseText } from "../features/reminders.js";
 import { suggestSite, mixedStatus, activeVialFor, mlForDose, normSite, setLogSite, undoLog } from "../features/doses.js";
@@ -43,6 +44,7 @@ export function render(el) {
     <div class="lh-cta"><a class="btn primary" href="#/calculator">${icon("syringe")} Calculate my dose</a><a class="btn" href="#/learn/how-to-reconstitute">${icon("flask")} How to reconstitute</a></div>
     <div class="scroll-cue"><i></i>Your command center below</div>
   </section>
+  <div id="free26Banner"></div>
   <section id="today" style="margin-top:22px"></section>
   <section class="hero" style="margin-top:22px;padding:24px 20px">
     <div class="hero-stars"><i></i><i></i><i></i><i></i><i></i></div>
@@ -93,6 +95,19 @@ export function render(el) {
   }
   try { const pc = sessionStorage.getItem("ap.promoOk"); if (pc) { sessionStorage.removeItem("ap.promoOk"); setTimeout(() => toast("Promo code accepted ✔ Welcome to American Peptides!"), 400); } } catch {}
   drawToday($("#today", el));
+  const hero = el.querySelector(".hero .row");
+  if (hero) hero.insertAdjacentHTML("beforeend", shareButton("Share with a friend", "btn sm"));
+  showFree26($("#free26Banner", el));
+}
+// 26th member: tell them they got in free (dismiss is remembered on this device)
+function showFree26(box) {
+  if (!box) return;
+  const au = auth.get(), p = au.profile || {};
+  const is26 = p.free26 || /26th Member/i.test(p.payment_note || "");
+  let dismissed = false; try { dismissed = localStorage.getItem("ap.free26Dismissed") === "1"; } catch {}
+  if (!is26 || dismissed) { box.innerHTML = ""; return; }
+  box.innerHTML = '<div class="free26-banner" role="status"><div class="grow"><b>🎉 Congrats — you\'re Member #26!</b><span>Your full American Peptides access is FREE — no code needed.</span></div><button class="btn sm ghost" id="free26X" aria-label="Dismiss">' + icon("x") + '</button></div>';
+  $("#free26X", box).onclick = () => { try { localStorage.setItem("ap.free26Dismissed", "1"); } catch {} box.innerHTML = ""; };
 }
 function drawToday(box) {
   const s = store.get(), items = dueOn(todayISO()), sug = suggestSite();

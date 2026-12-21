@@ -1,3 +1,4 @@
+import { shareButton } from "../features/share.js";
 import { $, $$, esc, fmt, num, toast, icon, ico, download, todayISO, addDays, daysBetween, prettyDate } from "../util.js";
 import { store, uid } from "../store.js";
 import { TEMPLATES, COMPOUNDS, DISCLAIMER } from "../data.js";
@@ -20,7 +21,7 @@ export function render(el, _p, query = {}) {
   const p = s.planner ? JSON.parse(JSON.stringify(s.planner)) : defaultPlanner();
   const save = () => store.set({ planner: p });
   el.innerHTML = `<div class="page-head"><div><div class="eyebrow">Stack Planner</div><h1 class="h2" style="margin-top:8px">Build your <span class="glow-text">protocol</span></h1><p class="sub">Pick compounds, enter your own doses and days, and save it as a PDF, export a poster, or add it to your calendar.</p></div>
-    <div class="row noprint"><button class="btn sm" id="saveP">${icon("check")} Save</button><button class="btn sm" id="calP">${icon("cal")} Add to calendar</button><button class="btn sm" id="pngP">${icon("image")} Export PNG</button><button class="btn sm primary" id="pdfP">${icon("download")} Save as PDF</button></div></div>
+    <div class="row noprint"><button class="btn sm" id="saveP">${icon("check")} Save</button><button class="btn sm" id="calP">${icon("cal")} Add to calendar</button><button class="btn sm" id="pngP">${icon("image")} Export PNG</button><button class="btn sm primary" id="pdfP">${icon("download")} Save as PDF</button>${shareButton("Share with a friend", "btn sm")}</div></div>
   <div class="calc-layout" style="grid-template-columns:minmax(0,1fr)">
    <div class="grid" style="gap:14px" id="plannerGrid">
     <div class="grid g2" style="align-items:start">

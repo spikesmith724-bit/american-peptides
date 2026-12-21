@@ -514,3 +514,36 @@ details[open] summary::before{content:"▾ "}
 .pi-draw b{color:#3fd0ff}
 .pi-lib{margin-top:6px;font-size:12.5px;color:#b9cbe6;line-height:1.45}
 .item.hl{border-color:#3fd0ff!important;box-shadow:0 0 0 2px rgba(63,208,255,.55),0 0 28px rgba(30,144,255,.45);transition:box-shadow .4s,border-color .4s}
+
+/* ---- SEO / public calculator / share / countdown (v1.1.6) ---- */
+.seo-info{max-width:1180px;margin:18px auto 0;padding:0 16px}
+.seo-info p{color:var(--muted);line-height:1.55}
+.seo-info b{color:#fff}
+.seo-steps{margin:10px 0;padding-left:22px;color:var(--muted);line-height:1.6}
+.guest-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px;padding:14px 16px;border-color:rgba(63,208,255,.35)}
+.gc-text{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1 1 220px}
+.gc-text b{font:600 15px var(--cond);letter-spacing:.04em;text-transform:uppercase}
+.gc-price{font-size:13.5px;color:#dff6ff}
+.gc-sub{font-size:12.5px;color:var(--muted)}
+.gc-actions{display:flex;flex-wrap:wrap;gap:8px}
+.free26{display:inline-block;align-self:flex-start;max-width:100%;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:600;line-height:1.35;color:#fff4d6;background:linear-gradient(90deg,rgba(200,16,46,.35),rgba(30,91,255,.3));border:1px solid rgba(255,200,90,.45);overflow-wrap:anywhere}
+.gate-free26{display:block;text-align:center;margin:8px auto 12px;align-self:center}
+.price-countdown{display:flex;align-items:center;justify-content:center;gap:8px;margin:4px auto 0;padding:8px 12px;border-radius:12px;font-size:13.5px;font-weight:600;color:#dff6ff;background:rgba(30,144,255,.12);border:1px solid rgba(63,208,255,.35);text-align:center;line-height:1.35}
+.pc-dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:#3fd0ff;box-shadow:0 0 8px #3fd0ff}
+.gate-back{text-align:center;margin:14px 0 4px;font-size:14px}
+.gate-back a{color:#bfe3ff;text-decoration:underline}
+.lib-locked{display:flex;align-items:center;gap:6px;text-decoration:none;color:var(--text);cursor:pointer}
+.lock-i{font-size:10px}
+.share-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.share-wide{grid-column:1/-1}
+.free26-banner{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:14px 16px;border-radius:16px;border:1px solid rgba(255,200,90,.5);background:linear-gradient(90deg,rgba(200,16,46,.28),rgba(30,91,255,.25))}
+.free26-banner .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.free26-banner b{font-size:15.5px}
+.free26-banner span{font-size:13.5px;color:#f3f7ff}
+.admin-free26{margin-top:6px}
+
+/* ---- USA / AMERICAN PEPTIDES lockup logo ---- */
+.brand-logo{display:block;height:38px;width:auto;max-width:46vw}
+.gate-mark.gate-logo{width:auto;height:auto;border:0;background:none;border-radius:0;margin:0 auto 12px}
+.gate-logo img{display:block;width:230px;max-width:78vw;height:auto}
+@media (max-width:420px){.brand-logo{height:34px}}

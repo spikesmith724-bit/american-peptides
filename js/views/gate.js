@@ -3,16 +3,22 @@ import qrcode from "qrcode-generator";
 import { $, esc, icon, toast } from "../util.js";
 import { auth, signIn, signUp, sendReset, setNewPassword, signOut, savePaymentNote, redeemPromo, saveCashtag, normalizeCashtag, CASHTAG_HELP, refreshStatus } from "../auth.js";
 import { APP_PRICE, CASHTAG, CASHTAG_NAME, priceLabel, cashUrl } from "../config.js";
+import { priceCountdownHTML, FREE_MEMBER_TEXT } from "../features/pricing.js";
 
 export function qrSVG(text) {
   const q = qrcode(0, "M"); q.addData(text); q.make();
   return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }).replace("<svg ", '<svg class="qr" role="img" aria-label="QR code for Cash App payment" ');
 }
-const card = (inner) => '<div class="gate card">' + '<div class="gate-mark"><img src="icons/logo-mark.svg" alt="" width="44" height="44"></div>' + inner + '</div>';
+const card = (inner) => '<div class="gate card">' + '<div class="gate-mark gate-logo"><img src="assets/logo-white.png" alt="USA / American Peptides" width="230" height="58"></div>' + inner + '</div>';
 const err = (e) => { const m = (e && e.message) || String(e); return /Invalid login/i.test(m) ? "That email and password don't match." : /already registered/i.test(m) ? "That email already has an account. Sign in instead." : /Password should be/i.test(m) ? "Use at least 8 characters for your password." : /rate limit/i.test(m) ? "Too many tries. Wait a few minutes and try again." : m; };
 
 // Renders the right gate screen into el for the current auth state
-export function mountGate(el, { compact = false } = {}) {
+// Adds "Back to Free Calculator" under every gate screen so visitors are never trapped
+export function mountGate(el, opts = {}) {
+  renderGate(el, opts);
+  if (el.querySelector(".gate") && !el.querySelector(".gate-back")) el.insertAdjacentHTML("beforeend", '<p class="gate-back"><a href="#/calculator">&larr; Back to Free Calculator</a></p>');
+}
+function renderGate(el, { compact = false } = {}) {
   const s = auth.get();
   if (!s.ready) { el.innerHTML = card('<p class="muted" style="text-align:center">Checking your account…</p>'); return; }
   if (s.recovery) return newPassword(el);
@@ -28,7 +34,8 @@ function authForm(el, mode, compact) {
   el.innerHTML = card(
     '<div class="eyebrow" style="text-align:center">Members only</div>'
     + '<h2 class="h2 gate-title">' + (reset ? 'Reset your <span class="glow-text">password</span>' : up ? 'Create your <span class="glow-text">account</span>' : 'Sign in to <span class="glow-text">unlock</span>') + '</h2>'
-    + '<p class="muted gate-sub">' + (reset ? "Enter your account email and we'll send you a reset link." : 'The calculator, vial tracker, reminders and progress tools open after sign-in and a one-time ' + esc(priceLabel()) + ' unlock.') + '</p>'
+    + '<p class="muted gate-sub">' + (reset ? "Enter your account email and we'll send you a reset link." : 'The free calculator is open to everyone. The 59-peptide Library, Protocol Planner, PDF export, vial tracker and reminders open after sign-in and a one-time ' + esc(priceLabel()) + ' unlock.') + '</p>'
+    + (reset ? '' : priceCountdownHTML() + '<div class="free26 gate-free26">' + FREE_MEMBER_TEXT + '</div>')
     + (reset ? '' : '<div class="seg gate-seg"><button data-m="in" class="' + (!up ? "on" : "") + '">Sign in</button><button data-m="up" class="' + (up ? "on" : "") + '">Create account</button></div>')
     + '<form id="gForm" autocomplete="on" novalidate>'
     + (up ? '<label class="f" for="gName">Name</label><input class="in" id="gName" autocomplete="name" placeholder="Your name">' : '')
@@ -65,6 +72,7 @@ function locked(el) {
     + '<h2 class="h2 gate-title">Unlock <span class="glow-text">American Peptides</span></h2>'
     + '<p class="muted gate-sub">One-time payment. No subscription. Once ' + esc(CASHTAG_NAME) + ' confirms it, your account unlocks for good.</p>'
     + '<div class="pay-box"><div class="pay-price">' + esc(priceLabel()) + '<small>one-time</small></div><div class="pay-tag">' + esc(CASHTAG) + '<span>' + esc(CASHTAG_NAME) + '</span></div></div>'
+    + priceCountdownHTML() + '<div class="free26 gate-free26">' + FREE_MEMBER_TEXT + '</div>'
     + '<div class="who-box" id="gWho"></div>'
     + '<a class="btn primary block cash-btn" id="gPay" href="' + esc(url) + '" target="_blank" rel="noopener">' + icon("ext") + ' Pay with Cash App</a>'
     + '<div class="note-email">In the Cash App note, put your account email:<b>' + esc(email) + '</b></div>'

@@ -19,7 +19,7 @@ export function render(el) {
   $("#clr", el).onclick = () => { if (confirm("Erase all American Peptides data on this device? This can't be undone.")) { store.clear(); toast("All data cleared"); render(el); } };
 }
 export function about(el) {
-  el.innerHTML = `<div class="card article" style="max-width:760px;margin:0 auto"><img src="icons/logo-full.svg" alt="American Peptides" style="width:100%;max-width:420px;display:block;margin:0 auto 16px"><h1 class="h2">About American Peptides</h1>
+  el.innerHTML = `<div class="card article" style="max-width:760px;margin:0 auto"><img src="assets/logo-white.png" alt="USA / American Peptides" style="width:100%;max-width:380px;display:block;margin:0 auto 16px"><h1 class="h2">About American Peptides</h1>
   <p>American Peptides is a research and planning toolkit: a reconstitution calculator, vial vault, dose tracker, schedule, stack planner, research map and learning hub.</p>
   <h3 class="h3">Disclaimer</h3><p>For research and educational purposes only. This app is <b>not medical advice</b>. It doesn't diagnose, treat or recommend doses or uses. All calculations come from values you enter. Always verify vial labels, concentrations and syringe markings, and talk to a licensed medical professional about any health decision.</p>
   <h3 class="h3">Privacy</h3><p>No accounts and no tracking. Your data stays in this browser's local storage. Use Settings to back it up or restore it.</p>

@@ -15,7 +15,7 @@ const st = { ready: false, user: null, profile: null, admin: false, recovery: fa
 const subs = new Set();
 const emit = () => subs.forEach(f => { try { f(st); } catch (e) { console.error(e); } });
 const cacheGet = () => { try { return JSON.parse(localStorage.getItem(CK) || "null"); } catch { return null; } };
-const cacheSave = () => { try { if (st.user && st.profile) localStorage.setItem(CK, JSON.stringify({ uid: st.user.id, email: st.user.email, status: st.profile.status, name: st.profile.name, admin: st.admin, at: Date.now() })); } catch {} };
+const cacheSave = () => { try { if (st.user && st.profile) localStorage.setItem(CK, JSON.stringify({ uid: st.user.id, email: st.user.email, status: st.profile.status, name: st.profile.name, admin: st.admin, payment_note: st.profile.payment_note || null, at: Date.now() })); } catch {} };
 const cacheClear = () => { try { localStorage.removeItem(CK); } catch {} };
 
 export const auth = {
@@ -38,7 +38,7 @@ async function loadProfile() {
   cacheSave();
   if (st.admin) refreshPending();
 }
-function useCache(c) { st.user = { id: c.uid, email: c.email }; st.profile = { id: c.uid, email: c.email, status: c.status, name: c.name }; st.admin = !!c.admin; st.offline = true; }
+function useCache(c) { st.user = { id: c.uid, email: c.email }; st.profile = { id: c.uid, email: c.email, status: c.status, name: c.name, payment_note: c.payment_note || null, free26: !!c.free26 }; st.admin = !!c.admin; st.offline = true; }
 
 export async function initAuth() {
   const c = cacheGet();

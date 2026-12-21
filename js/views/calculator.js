@@ -12,6 +12,9 @@ import { mountBodyMap } from "../features/bodymap.js";
 import { DOW, daysText, doseText, addReminder, updateReminder, deleteReminder, notifState, requestNotif, isStandalone } from "../features/reminders.js";
 import { LIBRARY } from "../content/library.js";
 import { libByName, matchLib, libOptions, libDefaults, itemFromCalc, reviewSheet, drawText } from "../features/planlink.js";
+import { auth } from "../auth.js";
+import { shareButton } from "../features/share.js";
+import { bannerPriceText, FREE_MEMBER_TEXT } from "../features/pricing.js";
 
 const DEF = { mode: "mg", name: "", amount: "5", water: "2", cap: 100, dose: "250", doseUnit: "mcg", iuTotal: "15", iuWater: "", iuDose: "4",
   blend: [{ name: "BPC-157", mg: "10" }, { name: "TB-500", mg: "10" }], blendWater: "3", blendUnits: "10", solve: "units", solveUnits: "10", solveTarget: "10" };
@@ -22,6 +25,11 @@ export function render(el, [tab], query) {
   el.innerHTML = `<div class="page-head"><div><div class="eyebrow">Peptide Calculator</div><h1 class="h2" style="margin-top:8px">Reconstitution <span class="glow-text">Control Panel</span></h1></div></div>
   <div class="tabs" role="tablist">${TABS.map(([id, l]) => '<button role="tab" class="' + (id === tab ? "on" : "") + '" data-tab="' + id + '">' + l + '</button>').join("")}</div>
   <div id="tabBody"></div>`;
+  const guest = !auth.unlocked();
+  if (guest) { // public calculator: member banner + lock marks on member-only sub-tabs
+    el.insertAdjacentHTML("afterbegin", '<div class="guest-cta card"><div class="gc-text"><b>Free peptide calculator</b><span class="gc-price">' + bannerPriceText() + '</span><span class="free26">' + FREE_MEMBER_TEXT + '</span><span class="gc-sub">Members unlock the 59-peptide Library, Protocol Planner &amp; PDF export</span></div><div class="gc-actions"><a class="btn sm primary" href="#/signin">' + (auth.get().user ? "Finish Unlocking" : "Member Sign In / Request Access") + '</a>' + shareButton("Share with a friend", "btn sm") + '</div></div>');
+    $$(".tabs button", el).forEach(b => { if (b.dataset.tab !== "calc") b.insertAdjacentHTML("beforeend", ' <span class="lock-i" aria-label="members only">🔒</span>'); });
+  }
   $$(".tabs button", el).forEach(b => b.onclick = () => { location.hash = "#/calculator" + (b.dataset.tab === "calc" ? "" : "/" + b.dataset.tab); });
   const body = $("#tabBody", el);
   const onTab = $(".tabs button.on", el); if (onTab && onTab.scrollIntoView) requestAnimationFrame(() => { const tb = onTab.parentElement; tb.scrollLeft = onTab.offsetLeft - (tb.clientWidth - onTab.offsetWidth) / 2; });
@@ -35,7 +43,7 @@ function calcTab(el, query) {
   if (query.mg || query.dose) { Object.assign(c, { mode: "mg", amount: query.mg || c.amount, water: query.water ?? "", dose: query.dose || c.dose, doseUnit: query.unit || "mcg", name: query.name || c.name }); }
   if (query.iu) { Object.assign(c, { mode: "iu", iuTotal: query.iu, iuWater: query.water ?? "", iuDose: query.iudose || c.iuDose, name: query.name || c.name }); }
   // Library link: remember which Library peptide this calculation came from (for its recommended schedule)
-  const libQ = query.lib ? libByName(query.lib) : (query.name ? matchLib(query.name) : null);
+  const libQ = !auth.unlocked() ? null : query.lib ? libByName(query.lib) : (query.name ? matchLib(query.name) : null);
   if (query.lib || query.name || query.mg || query.iu || query.blend) c.lib = libQ ? libQ.n : "";
   if (query.blend) { Object.assign(c, { mode: "blend", blend: query.blend.split(",").map(x => { const i = x.lastIndexOf(":"); return { name: x.slice(0, i), mg: x.slice(i + 1) }; }), blendWater: query.water || c.blendWater, blendUnits: query.units || c.blendUnits }); }
   const persist = () => store.set({ calc: c });
@@ -46,8 +54,9 @@ function calcTab(el, query) {
   <button class="btn sm ghost" id="resetCalc">Clear all</button></div>
   <div class="calc-layout">
    <div class="card" id="inputs">
-    <div class="lib-pick"><label class="f" for="libPick" style="margin-top:0">📚 Pick from Library <span class="muted">· optional</span></label>
-     <select class="in" id="libPick">${libOptions(c.lib)}</select><div class="lib-ref" id="libInfo" hidden></div></div>
+    ${auth.unlocked() ? `<div class="lib-pick"><label class="f" for="libPick" style="margin-top:0">📚 Pick from Library <span class="muted">· optional</span></label>
+     <select class="in" id="libPick">${libOptions(c.lib)}</select><div class="lib-ref" id="libInfo" hidden></div></div>` : `<div class="lib-pick"><label class="f" style="margin-top:0">📚 Pick from Library <span class="muted">· members</span></label>
+     <a class="in lib-locked" id="libPickLocked" href="#/signin">🔒 Choose from the 59-peptide Library <span class="muted">· sign in</span></a></div>`}
     <div data-mode="mg">
       <label class="f">Peptide name</label><input class="in" id="name" placeholder="e.g. BPC-157" value="${esc(c.name)}">
       <label class="f"><span class="step-n">1</span>Peptide quantity (mg)</label>${chipRow("amount", [5, 10, 15], "mg")}
@@ -102,11 +111,12 @@ function calcTab(el, query) {
       <button class="btn primary" id="addPlan">${icon("plus")} Add to Planner</button>
       <button class="btn" id="saveVial">${icon("vial")} Save this vial</button>
       <a class="btn" href="#/planner" style="grid-column:1/-1">Open stack planner ${icon("arrow")}</a>
+      ${shareButton("Share with a friend", "btn share-wide")}
     </div>
     <p class="muted small" style="text-align:center">${esc(DISCLAIMER)}</p>
    </div>
   </div>
-  ${compactSection()}`;
+  ${auth.unlocked() ? compactSection() : ""}`;
 
   const inp = (id) => $("#" + id, el);
   let lastCap = null, result = null;
@@ -148,7 +158,7 @@ function calcTab(el, query) {
     return !nm || nm.toLowerCase() === e.n.toLowerCase() || matchLib(nm) === e ? e : null;
   }
   function showLib() {
-    const box = $("#libInfo", el), sel = $("#libPick", el); const e = linkedLib();
+    const box = $("#libInfo", el), sel = $("#libPick", el); if (!box || !sel) return; const e = linkedLib();
     sel.value = e ? String(LIBRARY.indexOf(e)) : "";
     if (!e) { box.hidden = true; box.innerHTML = ""; return; }
     const d = libDefaults(e);
@@ -256,9 +266,10 @@ function calcTab(el, query) {
     .forEach(([id, key]) => { const i = inp(id); if (i) i.oninput = () => { c[key] = i.value; if (id === "name") inp("nameIU").value = i.value; if (id === "nameIU") inp("name").value = i.value; update(); }; });
   $("#addBlend", el).onclick = () => { c.blend.push({ name: "", mg: "" }); blendRows(); update(); };
   $("#resetCalc", el).onclick = () => { Object.assign(c, { name: "", lib: "", amount: "", water: "", dose: "", iuTotal: "", iuWater: "", iuDose: "", blend: [{ name: "", mg: "" }], blendWater: "", blendUnits: "" }); store.set({ calc: c }); calcTab(el, {}); };
-  $("#saveVial", el).onclick = () => saveVialSheet(c, result);
-  $("#libPick", el).onchange = (ev) => { const e = LIBRARY[+ev.target.value]; if (ev.target.value !== "" && e) pickLib(e); else { c.lib = ""; update(); } };
+  $("#saveVial", el).onclick = () => { if (!auth.unlocked()) { location.hash = "#/signin"; return; } saveVialSheet(c, result); };
+  const lp = $("#libPick", el); if (lp) lp.onchange = (ev) => { const e = LIBRARY[+ev.target.value]; if (ev.target.value !== "" && e) pickLib(e); else { c.lib = ""; update(); } };
   $("#addPlan", el).onclick = () => {
+    if (!auth.unlocked()) { location.hash = "#/signin"; return; }
     if (!result || !(result.units >= 0)) { toast("Enter complete values first"); return; }
     const e = linkedLib();
     reviewSheet(itemFromCalc(c, result, e), { title: "Add to Planner", cycleDays: e ? libDefaults(e).cycleDays : null });

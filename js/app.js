@@ -17,6 +17,8 @@ import { autoSeed } from "./features/inventory.js";
 import { auth, initAuth } from "./auth.js";
 import { mountGate } from "./views/gate.js";
 import * as admin from "./views/admin.js";
+import { initShare, shareApp } from "./features/share.js";
+import { bannerPriceText } from "./features/pricing.js";
 
 const routes = [
   [/^\/$/, dashboard.render, "home"],
@@ -41,8 +43,9 @@ function parseHash() {
   const [path, qs] = h.split("?");
   return { path: path || "/", query: Object.fromEntries(new URLSearchParams(qs || "")) };
 }
-let cleanup = null;
+let cleanup = null, publicHome = false;
 function router() {
+  publicHome = false;
   const { path, query } = parseHash();
   const view = $("#view");
   let match = null;
@@ -54,17 +57,38 @@ function router() {
     match = { fn: dashboard.render, id: "home", params: [] };
     if (location.hash && location.hash !== "#/") history.replaceState(null, "", location.pathname + location.search + "#/");
   }
-  // Tools are members-only: signed-out, pending and denied users see the gate instead
-  if (!auth.unlocked() && !PUBLIC.includes(match.id)) match = { fn: gateView, id: match.id, params: [] };
+  const open = auth.unlocked();
+  if (open && match.id === "signin") { match = { fn: dashboard.render, id: "home", params: [] }; history.replaceState(null, "", location.pathname + location.search + "#/"); }
+  if (!open) {
+    // Public: the basic Calculator is free for everyone. Home (/) opens straight into it for visitors.
+    if (match.id === "home") { match = { fn: calculator.render, id: "calculator", params: [undefined] }; publicHome = true; }
+    else if (match.id === "calculator") { if (match.params[0] && match.params[0] !== "calc") match = { fn: gateView, id: match.id, params: [] }; }
+    else if (match.id === "signin") { /* gate */ }
+    else if (!PUBLIC.includes(match.id)) match = { fn: gateView, id: match.id, params: [] };
+  }
   try { cleanup = match.fn(page, match.params, query) || null; }
   catch (e) { console.error(e); page.innerHTML = '<div class="card"><h2 class="h2">Something broke</h2><p class="muted">' + esc(e.message) + '</p></div>'; }
   animateCounters(page);
   setActive(match.id);
   window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
   const title = (NAV.find(n => n.id === match.id) || {}).label;
-  document.title = (title && match.id !== "home" ? title + " · " : "") + "American Peptides";
+  if (!auth.unlocked() && (match.id === "calculator" || match.id === "signin")) document.title = SEO_TITLE; // keep the search-friendly title on the public pages
+  else document.title = (title && match.id !== "home" ? title + " · " : "") + "American Peptides";
+  updateGuestChrome(match.id);
+}
+const SEO_TITLE = "American Peptides — Free Peptide Reconstitution & Syringe Unit Calculator";
+function updateGuestChrome(id) {
+  const open = auth.unlocked(), gb = $("#guestBar");
+  document.body.classList.toggle("guest", !open);
+  if (gb) {
+    gb.hidden = open;
+    const pt = $("#guestPrice"); if (pt) pt.textContent = bannerPriceText();
+    const sb = $("#guestSignin"); if (sb) { const pend = !open && !!auth.get().user; sb.textContent = pend ? "Finish Unlocking" : "Member Sign In / Request Access"; }
+  }
+  const seo = $("#seoInfo"); if (seo) seo.hidden = open || !(id === "calculator" || id === "signin");
 }
 const PUBLIC = ["home", "about", "account"];
+routes.push([/^\/signin$/, gateView, "signin"]);
 function gateView(page) {
   page.innerHTML = '<div class="gate-page" id="gatePage"></div>';
   mountGate(page.querySelector("#gatePage"));
@@ -75,7 +99,7 @@ function updateChrome() {
     const nm = (s.profile && s.profile.name) || (s.user && s.user.email) || "";
     const ini = s.user ? (nm.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "ME") : icon("arrow");
     av.innerHTML = (s.user ? esc(ini) : '<svg viewBox="0 0 24 24" width="18" height="18" style="fill:none;stroke:#fff;stroke-width:2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>') + (s.admin && s.pending ? '<span class="av-badge">' + s.pending + '</span>' : '');
-    av.setAttribute("href", s.user ? "#/account" : "#/calculator"); av.setAttribute("aria-label", s.user ? "Account" : "Sign in");
+    av.setAttribute("href", s.user ? "#/account" : "#/signin"); av.setAttribute("aria-label", s.user ? "Account" : "Sign in");
   }
   const tn = $("#topnav"); if (tn) { const ex = tn.querySelector('[data-id="admin"]'); if (s.admin && !ex) tn.insertAdjacentHTML("beforeend", '<a href="#/admin" data-id="admin">Admin</a>'); if (!s.admin && ex) ex.remove(); }
 }
@@ -115,6 +139,12 @@ function paletteItems() {
   items.push({ label: "How to reconstitute peptides", k: "Guide", icon: "flask", go: "#/learn/how-to-reconstitute" });
   LIBRARY.forEach(e => items.push({ label: e.n, k: "Library · " + e.c, icon: "vial", go: "#/library?q=" + encodeURIComponent(e.n.split(" ")[0]) }));
   Object.keys(COMPOUNDS).forEach(c => items.push({ label: c, k: "Compound", icon: "flask", go: "#/research?q=" + encodeURIComponent(c) }));
+  if (!auth.unlocked()) { // visitors: only public pages in search (member tools, Library and Research stay hidden)
+    const pub = items.filter(it => it.k === "Page" && (it.label === "Calculator" || /^About/.test(it.label)));
+    pub.push({ label: "Member Sign In / Request Access", k: "Members", icon: "shield", go: "#/signin" }, { label: "Share with a friend", k: "Share", icon: "ext", go: "#/calculator", share: true });
+    return pub;
+  }
+  items.push({ label: "Share with a friend", k: "Share", icon: "ext", go: location.hash || "#/", share: true });
   return items;
 }
 let pItems = [], pSel = 0;
@@ -132,7 +162,7 @@ function renderPalette(q) {
   pSel = 0;
   $("#paletteList").innerHTML = pItems.length ? pItems.map((it, i) => '<li role="option" data-i="' + i + '" class="' + (i === 0 ? "on" : "") + '">' + ico(it.icon) + '<span>' + esc(it.label) + '</span><span class="k">' + esc(it.k) + '</span></li>').join("") : '<li class="muted">No results</li>';
 }
-function choose(i) { const it = pItems[i]; if (!it) return; closePalette(); location.hash = it.go; }
+function choose(i) { const it = pItems[i]; if (!it) return; closePalette(); if (it.share) { shareApp(); return; } location.hash = it.go; }
 function initPalette() {
   $("#searchBtn").onclick = openPalette;
   $("#palette").addEventListener("click", e => { if (e.target.id === "palette") closePalette(); const li = e.target.closest("li[data-i]"); if (li) choose(+li.dataset.i); });
@@ -181,7 +211,7 @@ function showReminderBanner(it) {
 onReminder(showReminderBanner);
 try { autoSeed(); } catch (e) { console.warn(e); }
 
-buildNav(); initPalette(); initBg();
+buildNav(); initPalette(); initBg(); initShare();
 $("#view").innerHTML = '<div class="page"><div class="gate card"><p class="muted" style="text-align:center;margin:0">Loading…</p></div></div>';
 let booted = false, lastKey = null;
 auth.sub(() => {

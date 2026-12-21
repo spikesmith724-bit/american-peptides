@@ -4,6 +4,7 @@ import { auth, listProfiles, setStatus, refreshPending, signOut, saveCashtag, no
 import { batched } from "../features/batch.js";
 import { priceLabel, CASHTAG } from "../config.js";
 
+const is26 = (p) => /26th Member/i.test(p.payment_note || "");
 const TABS = [["pending", "Pending"], ["approved", "Approved"], ["denied", "Denied"]];
 export function render(el, _p, query) {
   if (!auth.get().admin) { location.hash = "#/"; return; }
@@ -30,6 +31,7 @@ export function render(el, _p, query) {
   drawPromos();
   const when = (d) => d ? new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
   const row = (p) => '<div class="item admin-row" style="align-items:flex-start">' + ico(tab === "approved" ? "check" : tab === "denied" ? "x" : "clock", tab === "pending") + '<div class="grow"><div class="t">' + esc(p.name || "No name given") + '</div>'
+    + (is26(p) ? '<div class="free26 admin-free26">🎉 26th Member — FREE</div>' : '')
     + '<div class="s" style="word-break:break-all">' + esc(p.email) + '</div>'
     + '<div class="cashtag-chip' + (p.cashtag ? '' : ' missing') + '"><span>Cash App</span><b>' + (p.cashtag ? esc(p.cashtag) : 'No $cashtag yet') + '</b></div>'
     + '<div class="s">Signed up ' + when(p.created_at) + (p.approved_at ? ' · approved ' + when(p.approved_at) : '') + '</div>'
