@@ -2,7 +2,8 @@ import { shareButton } from "../features/share.js";
 import { $, $$, esc, fmt, num, toast, icon, ico, download, todayISO, addDays, daysBetween, prettyDate } from "../util.js";
 import { store, uid } from "../store.js";
 import { TEMPLATES, COMPOUNDS, DISCLAIMER } from "../data.js";
-import { buildICS, BYDAY, untilStamp } from "../ics.js";
+import { buildICS, BYDAY, untilStamp, firstOn, shareICS } from "../ics.js";
+import { syncPlannerReminders, plannerUnits } from "../features/plansync.js";
 import { itemDraw, unitLabel, drawText, libOptions } from "../features/planlink.js";
 import { LIBRARY } from "../content/library.js";
 import { itemFromLib, reviewSheet, libDefaults } from "../features/planlink.js";
@@ -19,7 +20,7 @@ export const weeksOf = (p) => Math.max(0, daysBetween(p.start, p.end)) / 7;
 export function render(el, _p, query = {}) {
   const s = store.get();
   const p = s.planner ? JSON.parse(JSON.stringify(s.planner)) : defaultPlanner();
-  const save = () => store.set({ planner: p });
+  const save = () => { store.set({ planner: p }); syncPlannerReminders(); };
   el.innerHTML = `<div class="page-head"><div><div class="eyebrow">Stack Planner</div><h1 class="h2" style="margin-top:8px">Build your <span class="glow-text">protocol</span></h1><p class="sub">Pick compounds, enter your own doses and days, and save it as a PDF, export a poster, or add it to your calendar.</p></div>
     <div class="row noprint"><button class="btn sm" id="saveP">${icon("check")} Save</button><button class="btn sm" id="calP">${icon("cal")} Add to calendar</button><button class="btn sm" id="pngP">${icon("image")} Export PNG</button><button class="btn sm primary" id="pdfP">${icon("download")} Save as PDF</button>${shareButton("Share with a friend", "btn sm")}</div></div>
   <div class="calc-layout" style="grid-template-columns:minmax(0,1fr)">
@@ -112,13 +113,22 @@ export function posterHTML(p) {
    <div class="muted small" style="text-align:center;margin-top:14px;letter-spacing:.2em">★ AMERICAN PEPTIDES ★</div></div>`;
 }
 
-function exportICS(p) {
+async function exportICS(p) {
+  syncPlannerReminders(); // make sure the in-app Reminders match the Planner before exporting
   const list = p.items.filter(i => i.name && i.days.some(Boolean)); if (!list.length) return toast("Add compounds with days first");
-  const alarm = store.get().settings.reminderMin ?? 15; const evs = [];
+  const lead = store.get().settings.reminderMin ?? 10; const alarms = [...new Set([lead > 0 ? lead : 10, 0])];
+  const today = todayISO(), from = p.start && p.start > today ? p.start : today; const evs = [];
   list.forEach(it => { const byday = it.days.map((d, i) => d ? BYDAY[i] : null).filter(Boolean).join(",");
     const times = it.timing === "AM & PM" ? ["08:00", "20:00"] : it.timing === "PM" ? ["20:00"] : ["08:00"];
-    times.forEach((t, k) => evs.push({ uid: it.id + "-" + k, date: p.start, time: t, title: it.name + (num(it.dose) > 0 ? " " + it.dose + it.unit : ""), desc: (p.heading || "Protocol") + " · American Peptides", rrule: "FREQ=WEEKLY;BYDAY=" + byday + ";UNTIL=" + untilStamp(p.end), alarm })); });
-  download((p.heading || "protocol").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".ics", buildICS(evs, p.heading), "text/calendar"); toast("Calendar file ready");
+    const u = plannerUnits(it);
+    const dose = num(it.dose) > 0 ? fmt(num(it.dose), 3) + " " + it.unit : "";
+    const draw = isFinite(u) ? fmt(u, 1) + " units (" + fmt(u / 100, 2) + " mL)" : "";
+    const detail = [dose, draw ? "draw " + draw : ""].filter(Boolean).join(" · ");
+    times.forEach((t, k) => evs.push({ uid: it.id + "-" + k, date: firstOn(from, it.days), time: t, title: it.name + (dose ? " " + dose : "") + (draw ? " · " + fmt(u, 1) + " U" : ""),
+      desc: it.name + (detail ? ": " + detail : "") + " · " + (it.timing || "AM") + " · " + (p.heading || "Protocol") + " · amcpep.com", alarmText: "Time for " + it.name + (detail ? " · " + detail : ""),
+      rrule: "FREQ=WEEKLY;BYDAY=" + byday + (p.end ? ";UNTIL=" + untilStamp(p.end) : ""), alarms })); });
+  const r = await shareICS((p.heading || "protocol").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".ics", buildICS(evs, p.heading));
+  if (r !== "cancelled") toast("Calendar file ready · with reminder alerts 🔔");
 }
 
 export async function exportPNG(p) {

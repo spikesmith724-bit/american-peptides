@@ -2,12 +2,14 @@ import { $, $$, esc, fmt, num, toast, icon, ico, download, sheet, todayISO, nowL
 import { store, uid } from "../store.js";
 import { solveMg, solveIU, suggestWater, amountForUnits, waterForUnits, solveBlend, WATER_CANDIDATES } from "../math.js";
 import { syringeSVG, updateSyringe, vialSVG } from "./visuals.js";
-import { buildICS } from "../ics.js";
+import { buildICS, BYDAY, shareICS, firstOn } from "../ics.js";
+import { syncPlannerReminders, unitsText } from "../features/plansync.js";
+import { weightSection, bindWeight, handleWeightQuery } from "../features/weight.js";
 import { DISCLAIMER } from "../data.js";
 import { compactSection } from "../content/recon.js";
 import { batched } from "../features/batch.js";
 import { mixedStatus, vialDosesLeft, logDose, undoLog, suggestSite, recentSites, normSite, activeVialFor } from "../features/doses.js";
-import { loadMyVials, hasSeed, sealedTotal, invStats, invLabel } from "../features/inventory.js";
+import { sealedTotal, invStats, invLabel } from "../features/inventory.js";
 import { mountBodyMap } from "../features/bodymap.js";
 import { DOW, daysText, doseText, addReminder, updateReminder, deleteReminder, notifState, requestNotif, isStandalone } from "../features/reminders.js";
 import { LIBRARY } from "../content/library.js";
@@ -56,7 +58,7 @@ function calcTab(el, query) {
    <div class="card" id="inputs">
     ${auth.unlocked() ? `<div class="lib-pick"><label class="f" for="libPick" style="margin-top:0">📚 Pick from Library <span class="muted">· optional</span></label>
      <select class="in" id="libPick">${libOptions(c.lib)}</select><div class="lib-ref" id="libInfo" hidden></div></div>` : `<div class="lib-pick"><label class="f" style="margin-top:0">📚 Pick from Library <span class="muted">· members</span></label>
-     <a class="in lib-locked" id="libPickLocked" href="#/signin">🔒 Choose from the 59-peptide Library <span class="muted">· sign in</span></a></div>`}
+     <a class="in lib-locked" id="libPickLocked" href="#/signin">🔒 Choose from the 59-peptide Library <span class="muted nowrap">· sign in</span></a></div>`}
     <div data-mode="mg">
       <label class="f">Peptide name</label><input class="in" id="name" placeholder="e.g. BPC-157" value="${esc(c.name)}">
       <label class="f"><span class="step-n">1</span>Peptide quantity (mg)</label>${chipRow("amount", [5, 10, 15], "mg")}
@@ -323,7 +325,7 @@ function vialsTab(el) {
     + '<div class="bar" style="margin-top:8px"><i style="width:' + Math.round((w.remaining / w.ml) * 100) + '%"></i></div></div><button class="btn sm ghost" data-wdel="' + w.id + '">' + icon("trash") + '</button></div>'; };
   const vialsSorted = s.vials.slice().sort((x, y) => { const a = mixedStatus(x), b = mixedStatus(y); return (a ? a.left : 99) - (b ? b.left : 99); });
   el.innerHTML = '<div class="card"><div class="row between" style="align-items:flex-start;gap:10px"><div class="card-title" style="margin:0">' + ico("vial") + '<div><h3 class="h3">My vials</h3><div class="muted small">' + s.inventory.length + ' kinds · ' + sealed + ' sealed vials · boxes of 10</div></div></div>'
-    + '<div class="row" style="gap:6px">' + (!hasSeed() ? '<button class="btn sm primary" id="iLoad">' + icon("plus") + ' Load my vials</button>' : '') + '<button class="btn sm" id="iNew">' + icon("plus") + ' Add</button></div></div>'
+    + '<div class="row" style="gap:6px">' + '<button class="btn sm" id="iNew">' + icon("plus") + ' Add</button></div></div>'
     + '<input class="in" id="iQ" placeholder="Search my vials…" style="margin:12px 0">'
     + '<div class="list" id="iList"></div></div>'
     + '<div class="grid g2" style="margin-top:14px;align-items:start">'
@@ -336,7 +338,7 @@ function vialsTab(el) {
     + '<button class="btn primary block" id="wAdd" style="margin-top:12px">' + icon("plus") + ' Add bottle</button></div></div>';
   const drawInv = () => { const q = ($("#iQ", el).value || "").toLowerCase();
     const items = s.inventory.filter(i => !q || (i.name + " " + i.code + " " + (i.note || "")).toLowerCase().includes(q));
-    batched($("#iList", el), items, irow, { empty: s.inventory.length ? '<div class="empty">No match.</div>' : '<div class="empty">No vials yet. Tap <b>Load my vials</b> to add the vials from your box photo, or <b>Add</b> one.</div>' }); };
+    batched($("#iList", el), items, irow, { empty: s.inventory.length ? '<div class="empty">No match.</div>' : '<div class="empty">No vials yet. Tap <b>Add</b> to add your first vial.</div>' }); };
   $("#iQ", el).oninput = drawInv; drawInv();
   batched($("#vList", el), vialsSorted, vrow, { empty: '<div class="empty">No mixed vials yet. Tap <b>Mix one</b> above or save a mix from the calculator.</div>' });
   const redraw = () => vialsTab(el);
@@ -351,7 +353,6 @@ function vialsTab(el) {
     else if (d.iedit) invEditSheet(store.get().inventory.find(i => i.id === d.iedit), redraw);
     else if (d.imix) mixSheet(store.get().inventory.find(i => i.id === d.imix), redraw);
   };
-  const ld = $("#iLoad", el); if (ld) ld.onclick = () => { const n = loadMyVials(); toast(n + " vial types loaded"); redraw(); };
   $("#iNew", el).onclick = () => invEditSheet(null, redraw);
   $("#wAdd", el).onclick = () => { const ml = num($("#wMl", el).value); if (!(ml > 0)) return toast("Enter mL");
     store.set(st => ({ water: [...st.water, { id: uid(), label: $("#wLabel", el).value || "BAC water", ml, remaining: ml, opened: $("#wOpen", el).value || "" }] })); redraw(); toast("Bottle added"); };
@@ -396,7 +397,7 @@ function mixSheet(item, done) {
 }
 
 /* ================= TRACKER ================= */
-function trackerTab(el) {
+function trackerTab(el, query = {}) {
   const s = store.get();
   el.innerHTML = '<div class="grid g2">'
   + '<div class="card"><div class="card-title">' + ico("log") + '<h3 class="h3">Log entry</h3></div>'
@@ -427,6 +428,9 @@ function trackerTab(el) {
     logDose({ compound, amount, unit: $("#tU", el).value, at: $("#tT", el).value || nowLocal(), site, notes: $("#tN", el).value.trim(), vialId: $("#tV", el).value });
     toast("Dose logged ✔"); trackerTab(el);
   };
+  el.insertAdjacentHTML("beforeend", weightSection());
+  bindWeight(el, () => trackerTab(el, query));
+  handleWeightQuery(el, query, () => trackerTab(el, {}));
   $("#tCsv", el).onclick = () => { const rows = [["date_time", "compound", "amount", "unit", "site", "notes"]].concat(store.get().logs.map(l => [l.at, l.compound, l.amount, l.unit, normSite(l.site), l.notes]));
     download("american-peptides-log.csv", rows.map(r => r.map(v => '"' + String(v ?? "").replace(/"/g, '""') + '"').join(",")).join("\n"), "text/csv"); };
 }
@@ -447,7 +451,9 @@ function remindersTab(el) {
   + '<div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn sm ghost" data-preset="all">Every day</button><button type="button" class="btn sm ghost" data-preset="wk">Weekdays</button><button type="button" class="btn sm ghost" data-preset="mwf">M · W · F</button></div>'
   + '<div class="grid" style="grid-template-columns:1fr 1fr;gap:10px"><div><label class="f">Time</label><input class="in" type="time" id="rT" value="08:00"></div><div><label class="f">2nd time <span class="muted">· optional</span></label><input class="in" type="time" id="rT2"></div></div>'
   + '<button class="btn primary block" id="rGo" style="margin-top:14px">' + icon("plus") + ' Save reminder</button></div>'
-  + '<div class="card"><div class="card-title">' + ico("clock") + '<div><h3 class="h3">Your reminders</h3><div class="muted small">Due doses show on Home with a Log it button</div></div></div><div class="list" id="rList"></div></div></div>';
+  + '<div class="card"><div class="row between" style="align-items:flex-start;gap:8px"><div class="card-title" style="margin:0">' + ico("clock") + '<div><h3 class="h3">Your reminders</h3><div class="muted small">Due doses show on Home with a Log it button</div></div></div>'
+  + '<button class="btn sm" id="rIcs">' + icon("cal") + ' Add to iPhone Calendar (.ics)</button></div>'
+  + '<div class="muted small" id="rSyncNote" style="margin-top:8px"></div><div class="list" id="rList" style="margin-top:10px"></div></div></div>';
   const days = Array(7).fill(true);
   const paintDays = () => $$("#rDays .chip", el).forEach(c => c.classList.toggle("on", days[+c.dataset.d]));
   $$("#rDays .chip", el).forEach(c => c.onclick = () => { days[+c.dataset.d] = !days[+c.dataset.d]; paintDays(); });
@@ -456,16 +462,32 @@ function remindersTab(el) {
   $("#rC", el).onchange = () => { const v = activeVialFor({ compound: $("#rC", el).value }), a = $("#rA", el); a.dataset.hint = ""; a.placeholder = "e.g. 250";
     if (v) { const m = String(v.doseLabel).match(/^([\d.,]+)\s*(mcg|mg|IU)/); if (m) { a.placeholder = m[1] + " (from your vial)"; a.dataset.hint = m[1]; if (!a.value) $("#rU", el).value = m[2]; } } };
   const draw = () => { const rs = store.get().reminders;
-    batched($("#rList", el), rs, r => '<div class="item" style="align-items:flex-start' + (r.enabled === false ? ';opacity:.55' : '') + '">' + ico("bell") + '<div class="grow"><div class="t">' + esc(r.compound) + (r.amount ? ' · <span class="blue">' + esc(doseText(r)) + '</span>' : '') + '</div><div class="s">' + esc(daysText(r.days)) + ' · ' + r.times.filter(Boolean).join(" & ") + '</div>'
+    const sn = $("#rSyncNote", el); if (sn) sn.textContent = rs.some(r => r.source === "planner") ? "↻ Reminders marked “Synced from Planner” update automatically when you change your Planner." : "";
+    batched($("#rList", el), rs, r => '<div class="item" style="align-items:flex-start' + (r.enabled === false ? ';opacity:.55' : '') + '">' + ico("bell") + '<div class="grow"><div class="t">' + esc(r.compound) + (r.amount ? ' · <span class="blue">' + esc(doseText(r)) + '</span>' : '') + (unitsText(r) ? ' · <span class="blue">' + esc(unitsText(r)) + '</span>' : '') + '</div><div class="s">' + esc(daysText(r.days)) + ' · ' + r.times.filter(Boolean).join(" & ") + '</div>'
+      + (r.source === "planner" ? '<div style="margin-top:6px"><span class="tag sync-tag">↻ Synced from Planner</span></div>' : '')
       + '<div class="row" style="margin-top:8px"><button class="btn sm ghost" data-rtog="' + r.id + '">' + (r.enabled === false ? "Turn on" : "Pause") + '</button><button class="btn sm ghost" data-rdel="' + r.id + '">' + icon("trash") + '</button></div></div></div>', { empty: '<div class="empty">No reminders yet.</div>' }); };
   $("#rList", el).onclick = (e) => { const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.rtog) { const r = store.get().reminders.find(x => x.id === b.dataset.rtog); updateReminder(r.id, { enabled: r.enabled === false }); draw(); }
-    if (b.dataset.rdel && confirm("Delete this reminder?")) { deleteReminder(b.dataset.rdel); draw(); } };
+    if (b.dataset.rdel) { const r = store.get().reminders.find(x => x.id === b.dataset.rdel);
+      if (r && r.source === "planner") { if (confirm(r.compound + " is synced from your Planner. Remove it from the Planner too?")) { store.set(st => ({ planner: st.planner ? { ...st.planner, items: (st.planner.items || []).filter(it => it.id !== r.plannerItemId && String(it.name || "").trim().toLowerCase() !== String(r.compound).trim().toLowerCase()) } : st.planner })); syncPlannerReminders(); draw(); } }
+      else if (confirm("Delete this reminder?")) { deleteReminder(b.dataset.rdel); draw(); } } };
   draw();
   $("#rGo", el).onclick = () => { const compound = $("#rC", el).value.trim(); if (!compound) return toast("Enter a peptide"); if (!days.some(Boolean)) return toast("Pick at least one day");
     const inv = store.get().inventory.find(i => i.name.toLowerCase() === compound.toLowerCase());
     addReminder({ compound, amount: num($("#rA", el).value) || num($("#rA", el).dataset.hint) || 0, unit: $("#rU", el).value, days: days.slice(), times: [$("#rT", el).value || "08:00", $("#rT2", el).value].filter(Boolean), invId: inv ? inv.id : "" });
     toast("Reminder saved 🔔"); remindersTab(el); };
+  $("#rIcs", el).onclick = async () => {
+    syncPlannerReminders();
+    const rs = store.get().reminders.filter(r => r.enabled !== false && (r.days || []).some(Boolean)); if (!rs.length) return toast("No active reminders to export");
+    const lead = store.get().settings.reminderMin ?? 10, alarms = [...new Set([lead > 0 ? lead : 10, 0])], today = todayISO(), evs = [];
+    rs.forEach(r => { const days = r.days.map(Boolean), byday = days.map((d, i) => d ? BYDAY[i] : null).filter(Boolean).join(",");
+      const dose = doseText(r), un = unitsText(r), detail = [dose, un ? "draw " + un : ""].filter(Boolean).join(" · ");
+      (r.times || []).filter(Boolean).forEach((t, k) => evs.push({ uid: "rem-" + r.id + "-" + k, date: firstOn(r.planStart && r.planStart > today ? r.planStart : today, days), time: t,
+        title: r.compound + (detail ? " · " + detail : ""), desc: r.compound + (detail ? ": " + detail : "") + " · " + daysText(r.days) + " · amcpep.com", alarmText: "Time for " + r.compound + (detail ? " · " + detail : ""),
+        rrule: "FREQ=WEEKLY;BYDAY=" + byday + (r.planEnd ? ";UNTIL=" + r.planEnd.replace(/-/g, "") + "T235900" : ""), alarms })); });
+    const res = await shareICS("american-peptides-reminders.ics", buildICS(evs, "American Peptides Reminders"));
+    if (res !== "cancelled") toast("Calendar file ready · with reminder alerts 🔔");
+  };
   const pb = $("#rPerm", el); if (pb) pb.onclick = async () => { const r = await requestNotif(); toast(r === "granted" ? "Alerts on 🔔" : "Alerts not allowed. Reminders will show in the app."); remindersTab(el); };
 }
 
@@ -509,7 +531,7 @@ function scheduleTab(el) {
       store.set(s2 => ({ schedule: [...s2.schedule.filter(x => !x.fromStack), ...items.map(i => ({ ...i, fromStack: true }))] })); toast(items.length + " doses added from stack"); draw(); };
     $("#ics", el).onclick = () => { const st = store.get(), alarm = st.settings.reminderMin ?? 15; const evs = st.schedule.filter(x => x.status === "scheduled");
       if (!evs.length) return toast("Nothing scheduled to export");
-      download("american-peptides-schedule.ics", buildICS(evs.map(x => ({ uid: x.id, date: x.date, time: x.time, title: x.compound + " " + (x.amount ? fmt(x.amount, 3) + " " + x.unit : ""), desc: "American Peptides schedule", alarm }))), "text/calendar"); };
+      shareICS("american-peptides-schedule.ics", buildICS(evs.map(x => ({ uid: x.id, date: x.date, time: x.time, title: x.compound + " " + (x.amount ? fmt(x.amount, 3) + " " + x.unit : ""), desc: "American Peptides schedule", alarms: [...new Set([alarm > 0 ? alarm : 10, 0])] })))); };
   };
   draw();
 }

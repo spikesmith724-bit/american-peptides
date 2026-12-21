@@ -9,18 +9,6 @@ import { mountGate } from "./gate.js";
 import { store } from "../store.js";
 import { DISCLAIMER } from "../data.js";
 
-const heroArt = `<svg class="hero-art" viewBox="0 0 200 240" aria-hidden="true">
- <defs><linearGradient id="hg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#7fd4ff"/><stop offset="1" stop-color="#1e5bff"/></linearGradient>
- <linearGradient id="hglass" x1="0" x2="1"><stop offset="0" stop-color="rgba(255,255,255,.25)"/><stop offset=".5" stop-color="rgba(255,255,255,.04)"/><stop offset="1" stop-color="rgba(255,255,255,.18)"/></linearGradient></defs>
- <rect x="70" y="20" width="60" height="26" rx="5" fill="#c8102e"/><rect x="70" y="20" width="60" height="7" rx="3" fill="#ff4a60"/>
- <rect x="78" y="46" width="44" height="14" fill="#9fb3cc"/>
- <path d="M66 60h68a10 10 0 0 1 10 10v140a14 14 0 0 1-14 14H70a14 14 0 0 1-14-14V70a10 10 0 0 1 10-10z" fill="url(#hglass)" stroke="rgba(160,210,255,.7)" stroke-width="2"/>
- <path d="M58 130h84v80a12 12 0 0 1-12 12H70a12 12 0 0 1-12-12z" fill="url(#hg)" opacity=".85"><animate attributeName="d" dur="4s" repeatCount="indefinite" values="M58 130h84v80a12 12 0 0 1-12 12H70a12 12 0 0 1-12-12z;M58 126h84v84a12 12 0 0 1-12 12H70a12 12 0 0 1-12-12z;M58 130h84v80a12 12 0 0 1-12 12H70a12 12 0 0 1-12-12z"/></path>
- <rect x="64" y="92" width="72" height="30" rx="3" fill="#f4f8ff"/><rect x="64" y="92" width="72" height="6" fill="#c8102e"/>
- <text x="100" y="116" text-anchor="middle" font-family="Bebas Neue,Oswald,sans-serif" font-size="15" fill="#06204a" letter-spacing="1">AMERICAN</text>
- <path d="M100 150l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#fff" opacity=".95"/>
-</svg>`;
-
 const words = (txt, cls, delay) => txt.split(' ').map((w, k) => '<span class="w ' + cls + '" style="animation-delay:' + (delay + k * 0.12).toFixed(2) + 's">' + w + '</span>').join(' ');
 
 export function render(el) {
@@ -28,11 +16,11 @@ export function render(el) {
   const today = todayISO();
   const upcoming = s.schedule.filter(x => x.status === "scheduled" && x.date >= today).length;
   const active = s.stacks.find(x => x.id === s.activeStackId);
-  const name = s.settings?.name || "Spike";
+  const prof = auth.get().profile;
+  const name = s.settings?.name || (prof && prof.name) || "there";
   el.innerHTML = `
   <section class="lhero">
     <div class="lh-chip" aria-hidden="true">250 mcg<b>10 UNITS</b><div class="bar"><i></i></div></div>
-    ${heroArt.replace('class="hero-art"', 'class="lh-art"')}
     <div class="eyebrow" style="position:relative;z-index:1">American Peptides</div>
     <h1 class="lh-title">${words("Peptides Work—", "hot", 0)}<br>${words("Until the Math", "", 0.35)}<br><span class="w freak redw" style="animation-delay:.8s">Freaks</span> ${words("You Out", "", 0.95)}</h1>
     <div class="lh-body">
@@ -48,7 +36,7 @@ export function render(el) {
   <section id="today" style="margin-top:22px"></section>
   <section class="hero" style="margin-top:22px;padding:24px 20px">
     <div class="hero-stars"><i></i><i></i><i></i><i></i><i></i></div>
-    ${heroArt}
+    <img class="hero-mark" src="assets/logo-usa-mark.png" alt="" aria-hidden="true" width="460" height="275" decoding="async">
     <div class="eyebrow" style="margin-top:8px">Research HQ</div>
     <h2 class="h2" style="margin-top:10px">Welcome to <span class="glow-text">American Peptides</span></h2>
     <p class="lead" style="margin:10px 0 16px">Welcome back, <b class="blue">${esc(name)}</b>. Your calculator, stack planner, peptide library, vial vault and research, all in one place.</p>

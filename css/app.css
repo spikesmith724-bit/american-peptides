@@ -547,3 +547,23 @@ details[open] summary::before{content:"▾ "}
 .gate-mark.gate-logo{width:auto;height:auto;border:0;background:none;border-radius:0;margin:0 auto 12px}
 .gate-logo img{display:block;width:230px;max-width:78vw;height:auto}
 @media (max-width:420px){.brand-logo{height:34px}}
+
+/* ---- v1.1.7: Home welcome card USA mark watermark (replaces old cartoon vial) ---- */
+.hero-mark{position:absolute;right:-18px;bottom:-14px;width:250px;height:auto;opacity:.10;pointer-events:none;z-index:0;filter:grayscale(.2)}
+.hero > *:not(.hero-mark){position:relative;z-index:1}
+.hero .hero-stars{position:absolute;z-index:1}
+@media(max-width:620px){.hero-mark{width:190px;right:-22px;bottom:-10px;opacity:.09}}
+.nowrap{white-space:nowrap}
+/* Planner-synced reminder badge */
+.sync-tag{background:rgba(63,208,255,.12);border:1px solid rgba(63,208,255,.35);color:#9fe3ff;font-size:11px}
+/* Weight & Progress */
+.wt-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.wt-stat{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-width:0}
+.wt-stat span{display:block;font-size:11px;color:var(--muted,#9fb3cc);letter-spacing:.04em;text-transform:uppercase}
+.wt-stat b{display:block;font-size:17px;margin-top:2px;white-space:nowrap}
+.wt-down{color:#4ade80}.wt-up{color:#ffb86b}
+.wt-chart{width:100%;height:auto;display:block}
+.wt-call{font-size:10px;fill:#fff;font-weight:700}
+.wt-import summary{cursor:pointer;font-weight:600;padding:8px 0}
+.seg.sm button{padding:4px 10px;font-size:12px}
+@media(max-width:380px){.wt-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -5,6 +5,7 @@ import { solveMg, solveIU, solveBlend } from "../math.js";
 import { store, uid } from "../store.js";
 import { fmt, num, esc, sheet, icon, toast, addDays } from "../util.js";
 import { newItem, defaultPlanner, drawUnits } from "../views/planner.js";
+import { syncPlannerReminders } from "./plansync.js";
 
 export const DFULL = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -132,6 +133,7 @@ export function addItemToPlanner(it, opts = {}) {
   else p.items.push(it);
   if (opts.cycleDays && p.items.length === 1 && p.start) p.end = addDays(p.start, opts.cycleDays);
   store.set({ planner: p });
+  syncPlannerReminders();
   return { id: it.id, updated };
 }
 export const plannerHref = (id) => "#/planner?hl=" + encodeURIComponent(id);

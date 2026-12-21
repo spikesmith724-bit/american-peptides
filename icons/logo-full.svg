@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 220">
-<defs><linearGradient id="t" x1="0" x2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3ff"/></linearGradient></defs>
-<image href="logo-mark.svg" x="0" y="10" width="200" height="200"/>
-<text x="210" y="118" font-family="Bebas Neue, Oswald, Impact, sans-serif" font-size="118" fill="url(#t)" letter-spacing="4">AMERICAN</text>
-<rect x="214" y="132" width="70" height="6" fill="#ff2a44"/><rect x="290" y="132" width="70" height="6" fill="#fff"/><rect x="366" y="132" width="70" height="6" fill="#1e90ff"/>
-<text x="212" y="200" font-family="Bebas Neue, Oswald, Impact, sans-serif" font-size="64" fill="#3fd0ff" letter-spacing="22">PEPTIDES</text>
-</svg>

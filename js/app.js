@@ -13,8 +13,9 @@ import * as shells from "./views/shells.js";
 import * as settings from "./views/settings.js";
 import * as progress from "./views/progress.js";
 import { initReminders, onReminder, logDue, doseText } from "./features/reminders.js";
-import { autoSeed } from "./features/inventory.js";
 import { auth, initAuth } from "./auth.js";
+import { store } from "./store.js";
+import { syncPlannerReminders } from "./features/plansync.js";
 import { mountGate } from "./views/gate.js";
 import * as admin from "./views/admin.js";
 import { initShare, shareApp } from "./features/share.js";
@@ -209,18 +210,20 @@ function showReminderBanner(it) {
   b.onclick = (e) => { const k = e.target.closest("[data-rb]"); if (!k) return; if (k.dataset.rb === "log") { logDue(it); toast("Logged ✔"); if (parseHash().path === "/") router(); } b.hidden = true; };
 }
 onReminder(showReminderBanner);
-try { autoSeed(); } catch (e) { console.warn(e); }
 
 buildNav(); initPalette(); initBg(); initShare();
 $("#view").innerHTML = '<div class="page"><div class="gate card"><p class="muted" style="text-align:center;margin:0">Loading…</p></div></div>';
 let booted = false, lastKey = null;
+// Each account gets its own saved data; signed out / not approved = clean empty state
+const syncUserStore = () => { const a = auth.get(); store.useUser(auth.unlocked() && a.user ? a.user.id : null); if (auth.unlocked()) { try { syncPlannerReminders(); } catch (e) { console.warn(e); } } };
 auth.sub(() => {
+  syncUserStore();
   updateChrome();
   if (auth.unlocked()) initReminders();
   const k = auth.key(); if (k !== lastKey) { lastKey = k; if (booted) router(); }
 });
 document.addEventListener("ap-pending", updateChrome);
-initAuth().catch(e => console.warn("auth", e)).finally(() => { booted = true; lastKey = auth.key(); updateChrome(); addEventListener("hashchange", router); router(); });
+initAuth().catch(e => console.warn("auth", e)).finally(() => { booted = true; lastKey = auth.key(); syncUserStore(); updateChrome(); addEventListener("hashchange", router); router(); });
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("SW", e)));
 }
