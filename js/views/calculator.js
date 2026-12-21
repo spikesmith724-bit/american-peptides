@@ -10,6 +10,8 @@ import { mixedStatus, vialDosesLeft, logDose, undoLog, suggestSite, recentSites,
 import { loadMyVials, hasSeed, sealedTotal, invStats, invLabel } from "../features/inventory.js";
 import { mountBodyMap } from "../features/bodymap.js";
 import { DOW, daysText, doseText, addReminder, updateReminder, deleteReminder, notifState, requestNotif, isStandalone } from "../features/reminders.js";
+import { LIBRARY } from "../content/library.js";
+import { libByName, matchLib, libOptions, libDefaults, itemFromCalc, reviewSheet, drawText } from "../features/planlink.js";
 
 const DEF = { mode: "mg", name: "", amount: "5", water: "2", cap: 100, dose: "250", doseUnit: "mcg", iuTotal: "15", iuWater: "", iuDose: "4",
   blend: [{ name: "BPC-157", mg: "10" }, { name: "TB-500", mg: "10" }], blendWater: "3", blendUnits: "10", solve: "units", solveUnits: "10", solveTarget: "10" };
@@ -32,6 +34,9 @@ function calcTab(el, query) {
   const c = Object.assign({}, DEF, s.calc || {});
   if (query.mg || query.dose) { Object.assign(c, { mode: "mg", amount: query.mg || c.amount, water: query.water ?? "", dose: query.dose || c.dose, doseUnit: query.unit || "mcg", name: query.name || c.name }); }
   if (query.iu) { Object.assign(c, { mode: "iu", iuTotal: query.iu, iuWater: query.water ?? "", iuDose: query.iudose || c.iuDose, name: query.name || c.name }); }
+  // Library link: remember which Library peptide this calculation came from (for its recommended schedule)
+  const libQ = query.lib ? libByName(query.lib) : (query.name ? matchLib(query.name) : null);
+  if (query.lib || query.name || query.mg || query.iu || query.blend) c.lib = libQ ? libQ.n : "";
   if (query.blend) { Object.assign(c, { mode: "blend", blend: query.blend.split(",").map(x => { const i = x.lastIndexOf(":"); return { name: x.slice(0, i), mg: x.slice(i + 1) }; }), blendWater: query.water || c.blendWater, blendUnits: query.units || c.blendUnits }); }
   const persist = () => store.set({ calc: c });
 
@@ -41,6 +46,8 @@ function calcTab(el, query) {
   <button class="btn sm ghost" id="resetCalc">Clear all</button></div>
   <div class="calc-layout">
    <div class="card" id="inputs">
+    <div class="lib-pick"><label class="f" for="libPick" style="margin-top:0">📚 Pick from Library <span class="muted">· optional</span></label>
+     <select class="in" id="libPick">${libOptions(c.lib)}</select><div class="lib-ref" id="libInfo" hidden></div></div>
     <div data-mode="mg">
       <label class="f">Peptide name</label><input class="in" id="name" placeholder="e.g. BPC-157" value="${esc(c.name)}">
       <label class="f"><span class="step-n">1</span>Peptide quantity (mg)</label>${chipRow("amount", [5, 10, 15], "mg")}
@@ -92,8 +99,9 @@ function calcTab(el, query) {
       <details class="calc-show"><summary>Show calculation</summary><div class="mono" id="mathOut" style="margin-top:8px"></div></details>
     </div>
     <div class="grid g2" style="margin-top:12px">
-      <button class="btn primary" id="saveVial">${icon("vial")} Save this vial</button>
-      <a class="btn" href="#/planner">Continue to stack planner ${icon("arrow")}</a>
+      <button class="btn primary" id="addPlan">${icon("plus")} Add to Planner</button>
+      <button class="btn" id="saveVial">${icon("vial")} Save this vial</button>
+      <a class="btn" href="#/planner" style="grid-column:1/-1">Open stack planner ${icon("arrow")}</a>
     </div>
     <p class="muted small" style="text-align:center">${esc(DISCLAIMER)}</p>
    </div>
@@ -132,8 +140,38 @@ function calcTab(el, query) {
     if (st) st.oninput = () => { c.solveTarget = st.value; update(); };
   }
 
+  // Which Library peptide applies: the one picked/linked, as long as the name still matches (or the blend matches)
+  function linkedLib() {
+    const e = libByName(c.lib); if (!e) return null;
+    if (c.mode === "blend") return e.b && e.b.length === c.blend.length && e.b.every((x, i) => (c.blend[i].name || "").trim().toLowerCase() === x[0].toLowerCase()) ? e : null;
+    const nm = (c.name || "").trim();
+    return !nm || nm.toLowerCase() === e.n.toLowerCase() || matchLib(nm) === e ? e : null;
+  }
+  function showLib() {
+    const box = $("#libInfo", el), sel = $("#libPick", el); const e = linkedLib();
+    sel.value = e ? String(LIBRARY.indexOf(e)) : "";
+    if (!e) { box.hidden = true; box.innerHTML = ""; return; }
+    const d = libDefaults(e);
+    box.hidden = false;
+    box.innerHTML = '<b>📚 Library recommended · ' + esc(e.n) + '</b><span>Dose ' + esc(d.doseText) + ' · ' + esc(e.fr) + ' · ' + esc(e.t) + ' · Cycle: ' + esc(e.cy) + '</span>' + (e.note ? '<span class="muted">ⓘ ' + esc(e.note) + '</span>' : '');
+  }
+  function pickLib(e) {
+    const d = libDefaults(e);
+    c.lib = e.n; c.name = e.b ? "" : e.n;
+    if (d.mode === "blend") Object.assign(c, { mode: "blend", blend: d.blend.map(x => ({ name: x.name, mg: String(x.mg) })), blendWater: String(e.w), blendUnits: String(d.units) });
+    else if (d.mode === "iu") Object.assign(c, { mode: "iu", iuTotal: String(e.iu), iuWater: String(e.w), iuDose: String(d.dose) });
+    else Object.assign(c, { mode: "mg", amount: String(e.mg), water: String(e.w), dose: String(d.dose), doseUnit: d.doseUnit });
+    inp("name").value = c.name; inp("nameIU").value = c.name;
+    inp("amount").value = c.amount; inp("water").value = c.water; inp("dose").value = c.dose;
+    inp("iuTotal").value = c.iuTotal; inp("iuWater").value = c.iuWater; inp("iuDose").value = c.iuDose;
+    inp("blendWater").value = c.blendWater; inp("blendUnits").value = c.blendUnits;
+    dosePresets(); blendRows(); setMode(c.mode);
+    toast(e.n + " loaded from Library");
+  }
+
   function update() {
     syncChips();
+    showLib();
     const cap = c.cap;
     if (lastCap !== cap) { $("#syr", el).innerHTML = syringeSVG(cap); lastCap = cap; }
     let units = NaN, kpis = [], math = "", vials = "", warn = "", sug = "", sub = "U-100 syringe · " + cap + "-unit";
@@ -217,8 +255,14 @@ function calcTab(el, query) {
   [["name", "name"], ["nameIU", "name"], ["amount", "amount"], ["water", "water"], ["dose", "dose"], ["iuTotal", "iuTotal"], ["iuWater", "iuWater"], ["iuDose", "iuDose"], ["blendWater", "blendWater"], ["blendUnits", "blendUnits"]]
     .forEach(([id, key]) => { const i = inp(id); if (i) i.oninput = () => { c[key] = i.value; if (id === "name") inp("nameIU").value = i.value; if (id === "nameIU") inp("name").value = i.value; update(); }; });
   $("#addBlend", el).onclick = () => { c.blend.push({ name: "", mg: "" }); blendRows(); update(); };
-  $("#resetCalc", el).onclick = () => { Object.assign(c, { name: "", amount: "", water: "", dose: "", iuTotal: "", iuWater: "", iuDose: "", blend: [{ name: "", mg: "" }], blendWater: "", blendUnits: "" }); store.set({ calc: c }); calcTab(el, {}); };
+  $("#resetCalc", el).onclick = () => { Object.assign(c, { name: "", lib: "", amount: "", water: "", dose: "", iuTotal: "", iuWater: "", iuDose: "", blend: [{ name: "", mg: "" }], blendWater: "", blendUnits: "" }); store.set({ calc: c }); calcTab(el, {}); };
   $("#saveVial", el).onclick = () => saveVialSheet(c, result);
+  $("#libPick", el).onchange = (ev) => { const e = LIBRARY[+ev.target.value]; if (ev.target.value !== "" && e) pickLib(e); else { c.lib = ""; update(); } };
+  $("#addPlan", el).onclick = () => {
+    if (!result || !(result.units >= 0)) { toast("Enter complete values first"); return; }
+    const e = linkedLib();
+    reviewSheet(itemFromCalc(c, result, e), { title: "Add to Planner", cycleDays: e ? libDefaults(e).cycleDays : null });
+  };
   dosePresets(); blendRows(); solveInputs(); setMode(c.mode);
 }
 

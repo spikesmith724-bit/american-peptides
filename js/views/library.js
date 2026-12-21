@@ -1,5 +1,6 @@
 import { $, $$, esc, fmt, icon, ico } from "../util.js";
 import { LIBRARY, CATEGORIES, BIOREG_NOTE, LIB_NOTE, check, doseLabel, amountLabel, calcLink } from "../content/library.js";
+import { itemFromLib, reviewSheet, libDefaults } from "../features/planlink.js";
 const CAT_ICON = { "Fat Loss": "⚡", Healing: "🛡️", Longevity: "⏳", Immunity: "🧬", Cognition: "🧠", "Sexual Health": "❤️", Muscle: "💪", Sleep: "🌙", Hormonal: "⚖️", Bioregulators: "🔬" };
 export function render(el, _p, query) {
   let cat = query.cat || "All", q = query.q || "";
@@ -18,7 +19,8 @@ export function render(el, _p, query) {
      <div><span>Timing</span><b>${esc(e.t)}</b></div><div><span>Frequency</span><b>${esc(e.fr)}</b></div><div><span>Cycle</span><b>${esc(e.cy)}</b></div></div>
     ${e.b ? '<div class="muted small" style="margin-top:8px">' + ch.rows.map(r => esc(r.name) + ": " + fmt(r.calc, 0) + " mcg in " + fmt(ch.units[0], 0) + " U").join(" · ") + '</div>' : ''}
     <div class="row between" style="margin-top:12px">${ch.ok ? '<span class="tag ok">✓ Math verified</span>' : '<span class="tag red" title="Published value differs from the calculation">⚠ Listed ' + esc(e.listed) + ' U · math says ' + units + ' U</span>'}
-     <a class="btn sm primary" href="${calcLink(e)}">${icon("calc")} Load into calculator</a></div>
+     </div>
+    <div class="lib-actions"><a class="btn sm primary" href="${calcLink(e)}&lib=${encodeURIComponent(e.n)}">${icon("calc")} Load in Calculator</a><button class="btn sm" data-plan="${LIBRARY.indexOf(e)}">${icon("plus")} Add to Planner</button></div>
     ${e.note ? '<div class="muted small" style="margin-top:8px">ⓘ ' + esc(e.note) + '</div>' : ''}</div>`; };
   const BATCH = 12; let shown = BATCH, io = null;
   const draw = (reset = true) => {
@@ -37,6 +39,7 @@ export function render(el, _p, query) {
       if ("IntersectionObserver" in window) { io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { shown += BATCH; draw(false); } }, { rootMargin: "400px" }); io.observe(m); }
     }
   };
+  $("#lgrid", el).addEventListener("click", (ev) => { const b = ev.target.closest("[data-plan]"); if (!b) return; const e = LIBRARY[+b.dataset.plan]; if (!e) return; reviewSheet(itemFromLib(e), { title: "Add to Planner", cycleDays: libDefaults(e).cycleDays }); });
   $("#lq", el).oninput = (e) => { q = e.target.value; draw(); };
   $$("#lcats .chip", el).forEach(b => b.onclick = () => { cat = b.dataset.c; draw(); });
   draw();

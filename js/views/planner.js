@@ -2,6 +2,9 @@ import { $, $$, esc, fmt, num, toast, icon, ico, download, todayISO, addDays, da
 import { store, uid } from "../store.js";
 import { TEMPLATES, COMPOUNDS, DISCLAIMER } from "../data.js";
 import { buildICS, BYDAY, untilStamp } from "../ics.js";
+import { itemDraw, unitLabel, drawText, libOptions } from "../features/planlink.js";
+import { LIBRARY } from "../content/library.js";
+import { itemFromLib, reviewSheet, libDefaults } from "../features/planlink.js";
 
 const DN = ["M", "T", "W", "TH", "F", "SA", "SU"], DFULL = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const newItem = (name = "") => ({ id: uid(), name, dose: "", unit: "mcg", days: [1, 1, 1, 1, 1, 1, 1], timing: "AM", vialMg: "10", water: "2" });
@@ -11,7 +14,7 @@ export const freqText = (days) => { const n = days.filter(Boolean).length; if (n
 export const drawUnits = (it) => { const doseMg = it.unit === "mcg" ? num(it.dose) / 1000 : num(it.dose); const conc = num(it.vialMg) / num(it.water); return doseMg > 0 && conc > 0 ? (doseMg / conc) * 100 : NaN; };
 export const weeksOf = (p) => Math.max(0, daysBetween(p.start, p.end)) / 7;
 
-export function render(el) {
+export function render(el, _p, query = {}) {
   const s = store.get();
   const p = s.planner ? JSON.parse(JSON.stringify(s.planner)) : defaultPlanner();
   const save = () => store.set({ planner: p });
@@ -27,7 +30,8 @@ export function render(el) {
        <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px"><div><label class="f">Start</label><input class="in" type="date" id="pStart" value="${p.start}"></div><div><label class="f">End</label><input class="in" type="date" id="pEnd" value="${p.end}"></div></div>
        <div class="muted small" id="pDur" style="margin-top:8px"></div></div>
       <div class="card"><h3 class="h3">Starter stacks</h3><p class="muted small">Templates load compound names only. Doses stay blank for you to fill in.</p><div class="chips">${TEMPLATES.map(t => '<button class="chip" data-t="' + t.id + '">' + esc(t.name) + '</button>').join("")}</div></div>
-      <div class="card"><div class="row between"><h3 class="h3">Compounds</h3><button class="btn sm primary" id="addI">${icon("plus")} Add peptide</button></div><div class="list" id="items" style="margin-top:12px"></div></div>
+      <div class="card"><div class="row between"><h3 class="h3">Compounds</h3><button class="btn sm primary" id="addI">${icon("plus")} Add peptide</button></div>
+       <label class="f" for="libAdd">📚 Add from Library <span class="muted">· recommended dose, schedule + Calculator draw</span></label><select class="in" id="libAdd">${libOptions("")}</select><div class="list" id="items" style="margin-top:12px"></div></div>
       <div class="card"><h3 class="h3">My protocols</h3><div class="list" id="protos" style="margin-top:10px"></div></div>
      </div>
      <div style="position:sticky;top:84px"><div id="poster"></div><p class="muted small" style="text-align:center">${esc(DISCLAIMER)}</p></div>
@@ -35,18 +39,28 @@ export function render(el) {
    </div>
   </div>`;
 
+  // Draw + mix + Library reference under each compound (live: follows edits to dose, vial and water)
+  function itemInfo(it) {
+    const u = itemDraw(it), lib = it.lib;
+    const mix = (num(it.vialMg) > 0 ? fmt(num(it.vialMg), 2) + (it.amountUnit === "IU" ? " IU" : " mg") : "—") + (lib && lib.premixed ? "/mL · pre-mixed" : " vial + " + (num(it.water) > 0 ? fmt(num(it.water), 2) : "—") + " mL BAC");
+    const blend = it.blend && it.blend.length ? '<div class="pi-lib"><span>Blend draw ' + fmt(num(it.drawUnits), 1) + ' U: ' + it.blend.map(b => esc(b.name) + " " + esc(b.dose)).join(" · ") + '</span></div>' : "";
+    return '<div class="pi-info"><span class="pi-draw">💉 Draw <b>' + (isFinite(u) ? esc(drawText(u, u / 100)) : "—") + '</b></span><span class="pi-mix">' + esc(mix) + '</span></div>' + blend
+      + (lib ? '<div class="pi-lib">📚 <b>Library:</b> ' + esc(lib.doseText) + ' · ' + esc(lib.freq) + ' · ' + esc(lib.timing) + ' · Cycle: ' + esc(lib.cycle) + (lib.hint && lib.hint !== "Library: " + lib.freq ? ' <span class="muted">(' + esc(lib.hint) + ')</span>' : '') + (lib.note ? '<div class="muted">ⓘ ' + esc(lib.note) + '</div>' : '') + '</div>' : "");
+  }
+  const refreshInfo = (row, it) => { const box = row.querySelector(".pi-info"); if (!box) return; const tmp = document.createElement("div"); tmp.innerHTML = itemInfo(it); const par = box.parentElement; par.querySelectorAll(".pi-info, .pi-lib").forEach(x => x.remove()); while (tmp.firstChild) par.appendChild(tmp.firstChild); };
   function items() {
     $("#items", el).innerHTML = p.items.length ? p.items.map((it, i) => `<div class="item" style="flex-direction:column;align-items:stretch" data-i="${i}">
       <div class="row" style="flex-wrap:nowrap"><input class="in" data-k="name" list="cList" value="${esc(it.name)}" placeholder="Compound"><button class="icon-btn" data-rm="${i}" aria-label="Remove">${icon("x")}</button></div>
-      <div class="grid" style="grid-template-columns:1fr auto;gap:8px;margin-top:8px"><input class="in" data-k="dose" inputmode="decimal" value="${esc(it.dose)}" placeholder="Your dose"><div class="seg" data-unit><button data-u="mcg" class="${it.unit === "mcg" ? "on" : ""}">mcg</button><button data-u="mg" class="${it.unit === "mg" ? "on" : ""}">mg</button></div></div>
+      <div class="grid" style="grid-template-columns:1fr auto;gap:8px;margin-top:8px"><input class="in" data-k="dose" inputmode="decimal" value="${esc(it.dose)}" placeholder="Your dose"><div class="seg" data-unit>${(it.unit === "IU" ? ["IU"] : ["mcg", "mg"]).map(u => '<button data-u="' + u + '" class="' + (it.unit === u ? "on" : "") + '">' + u + '</button>').join("")}</div></div>
       <div class="row" style="margin-top:8px"><div class="daypick">${DN.map((d, j) => '<button data-day="' + j + '" class="' + (it.days[j] ? "on" : "") + '">' + d + '</button>').join("")}</div></div>
       <div class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px"><select class="in" data-k="timing">${["AM", "PM", "AM & PM"].map(t => '<option' + (t === it.timing ? " selected" : "") + '>' + t + '</option>').join("")}</select>
        <input class="in" data-k="vialMg" inputmode="decimal" value="${esc(it.vialMg)}" placeholder="Vial mg" title="Vial mg"><input class="in" data-k="water" inputmode="decimal" value="${esc(it.water)}" placeholder="Water mL" title="Water mL"></div>
-      <div class="muted small" style="margin-top:4px">Timing · vial mg · BAC water mL (for the draw-in-units column)</div></div>`).join("") + '<datalist id="cList">' + Object.keys(COMPOUNDS).map(n => '<option value="' + esc(n) + '">').join("") + '</datalist>'
+      <div class="muted small" style="margin-top:4px">Timing · ${it.amountUnit === "IU" ? "vial IU" : "vial mg"} · BAC water mL (for the draw-in-units column)</div>
+      ${itemInfo(it)}</div>`).join("") + '<datalist id="cList">' + Object.keys(COMPOUNDS).map(n => '<option value="' + esc(n) + '">').join("") + '</datalist>'
       : '<div class="empty">No compounds yet. Pick a starter stack or tap <b>Add peptide</b>.</div>';
     $$("#items [data-i]", el).forEach(row => { const it = p.items[+row.dataset.i];
-      $$("[data-k]", row).forEach(inp => inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", () => { it[inp.dataset.k] = inp.value; poster(); save(); }));
-      $$("[data-u]", row).forEach(b => b.onclick = () => { it.unit = b.dataset.u; $$("[data-u]", row).forEach(x => x.classList.toggle("on", x === b)); poster(); save(); });
+      $$("[data-k]", row).forEach(inp => inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", () => { it[inp.dataset.k] = inp.value; refreshInfo(row, it); poster(); save(); }));
+      $$("[data-u]", row).forEach(b => b.onclick = () => { it.unit = b.dataset.u; $$("[data-u]", row).forEach(x => x.classList.toggle("on", x === b)); refreshInfo(row, it); poster(); save(); });
       $$("[data-day]", row).forEach(b => b.onclick = () => { it.days[+b.dataset.day] = it.days[+b.dataset.day] ? 0 : 1; b.classList.toggle("on"); poster(); save(); });
       $("[data-rm]", row).onclick = () => { p.items.splice(+row.dataset.i, 1); items(); poster(); save(); }; });
   }
@@ -65,6 +79,7 @@ export function render(el) {
   $("#pEnd", el).onchange = (e) => { p.end = e.target.value; poster(); save(); };
   $$("#wkChips .chip", el).forEach(c => c.onclick = () => { p.end = addDays(p.start, +c.dataset.w * 7); $("#pEnd", el).value = p.end; poster(); save(); });
   $$("[data-t]", el).forEach(c => c.onclick = () => { const t = TEMPLATES.find(x => x.id === c.dataset.t); p.items = t.items.map(n => newItem(n)); if (/PROTOCOL PLANNER/.test(p.heading) || TEMPLATES.some(x => x.name.toUpperCase() === p.heading)) { p.heading = t.name.toUpperCase(); $("#ph", el).value = p.heading; } items(); poster(); save(); toast(t.name + " loaded — add your doses"); });
+  $("#libAdd", el).onchange = (ev) => { const e = LIBRARY[+ev.target.value]; if (ev.target.value === "" || !e) return; ev.target.value = ""; reviewSheet(itemFromLib(e), { title: "Add to Planner", cycleDays: libDefaults(e).cycleDays }); };
   $("#addI", el).onclick = () => { p.items.push(newItem()); items(); poster(); save(); setTimeout(() => { const all = $$("#items [data-k=name]", el); all[all.length - 1]?.focus(); }, 30); };
   $("#saveP", el).onclick = () => { const st = store.get(); const existing = st.stacks.find(x => x.heading === p.heading); const id = existing ? existing.id : uid();
     const rec = { ...JSON.parse(JSON.stringify(p)), id, saved: Date.now() };
@@ -72,6 +87,9 @@ export function render(el) {
   $("#calP", el).onclick = () => exportICS(p);
   $("#pngP", el).onclick = () => exportPNG(p);
   items(); poster(); protos();
+  if (query.hl) { const i = p.items.findIndex(x => x.id === query.hl); const row = i >= 0 ? $("#items [data-i='" + i + "']", el) : null;
+    if (row) { row.classList.add("hl"); setTimeout(() => row.scrollIntoView({ behavior: "smooth", block: "center" }), 80); setTimeout(() => row.classList.remove("hl"), 4000); }
+    history.replaceState(null, "", location.pathname + location.search + "#/planner"); }
 }
 
 export function posterHTML(p) {
@@ -79,15 +97,15 @@ export function posterHTML(p) {
   const list = p.items.filter(i => i.name);
   return `<div class="poster" id="posterEl"><h2>${esc(p.heading || "PROTOCOL")}</h2><div class="psub">${esc(p.sub || "")}</div>
    <div class="pdates">START <b>${prettyDate(p.start)}</b> → END <b>${prettyDate(p.end)}</b> · <span class="tag">${daysBetween(p.start, p.end)} days (${fmt(weeks, 1)} wks)</span></div>
-   ${list.length ? list.map(it => `<div class="pp"><div class="pp-head"><div class="pp-name">${esc(it.name)}</div>${isFinite(drawUnits(it)) ? '<span class="tag">' + fmt(drawUnits(it), 1) + ' U draw</span>' : ''}</div>
+   ${list.length ? list.map(it => `<div class="pp"><div class="pp-head"><div class="pp-name">${esc(it.name)}</div>${isFinite(itemDraw(it)) ? '<span class="tag">' + fmt(itemDraw(it), 1) + ' U draw</span>' : ''}</div>
      ${COMPOUNDS[it.name] ? '<div class="muted small" style="margin-top:4px">' + esc(COMPOUNDS[it.name]) + '</div>' : ''}
-     <div class="pp-meta"><div><span>Your dose</span><b>${num(it.dose) > 0 ? fmt(num(it.dose), 3) + it.unit : "—"}</b></div><div><span>Frequency</span><b style="color:#fff;text-shadow:none;font-size:13px">${freqText(it.days)}</b></div><div><span>Timing</span><b style="color:#fff;text-shadow:none;font-size:13px">${it.timing}</b></div></div>
+     <div class="pp-meta"><div><span>Your dose</span><b>${num(it.dose) > 0 ? fmt(num(it.dose), 3) + " " + unitLabel(it.unit) : "—"}</b></div><div><span>Frequency</span><b style="color:#fff;text-shadow:none;font-size:13px">${freqText(it.days)}</b></div><div><span>Timing</span><b style="color:#fff;text-shadow:none;font-size:13px">${it.timing}</b></div></div>
      <div class="wd">${DN.map((d, j) => '<span><i class="' + (it.days[j] ? "on" : "") + '"></i>' + d + '</span>').join("")}</div></div>`).join("")
      : '<div class="empty">Your poster preview appears here.</div>'}
    ${list.length ? `<div class="grid g2" style="margin-top:14px"><div><div class="h3" style="font-size:13px;margin-bottom:6px">Dose totals</div><div class="tbl-wrap"><table class="tbl"><tr><th>Peptide</th><th>Per wk</th><th>Cycle</th></tr>
      ${list.map(it => '<tr><td>' + esc(it.name) + '</td><td>' + (num(it.dose) > 0 ? fmt(perWeek(it), 2) + it.unit : "—") + '</td><td>' + (num(it.dose) > 0 ? fmt(perWeek(it) * weeks, 1) + it.unit : "—") + '</td></tr>').join("")}</table></div></div>
      <div><div class="h3" style="font-size:13px;margin-bottom:6px">Reconstitution</div><div class="tbl-wrap"><table class="tbl"><tr><th>Vial</th><th>Mix</th><th>Draw</th></tr>
-     ${list.map(it => '<tr><td>' + esc(it.name) + '</td><td>' + fmt(num(it.vialMg), 2) + 'mg / ' + fmt(num(it.water), 2) + 'mL</td><td class="blue">' + (isFinite(drawUnits(it)) ? fmt(drawUnits(it), 1) + " U" : "—") + '</td></tr>').join("")}</table></div></div></div>` : ""}
+     ${list.map(it => '<tr><td>' + esc(it.name) + '</td><td>' + fmt(num(it.vialMg), 2) + (it.amountUnit === "IU" ? "IU" : "mg") + ' / ' + fmt(num(it.water), 2) + 'mL</td><td class="blue">' + (isFinite(itemDraw(it)) ? fmt(itemDraw(it), 1) + " U" : "—") + '</td></tr>').join("")}</table></div></div></div>` : ""}
    <div class="muted small" style="text-align:center;margin-top:14px;letter-spacing:.2em">★ AMERICAN PEPTIDES ★</div></div>`;
 }
 
@@ -119,7 +137,7 @@ export async function exportPNG(p) {
     g.fillStyle = "#ff2a44"; g.fillRect(pad, y + 24, 6, 44);
     g.fillStyle = "#fff"; g.font = "600 40px Oswald, sans-serif"; g.fillText(it.name, pad + 30, y + 62);
     const du = drawUnits(it); if (isFinite(du)) { g.textAlign = "right"; g.fillStyle = "#3fd0ff"; g.font = "600 28px Oswald, sans-serif"; g.fillText(fmt(du, 1) + " U DRAW", W - pad - 30, y + 60); g.textAlign = "left"; }
-    const meta = [["YOUR DOSE", num(it.dose) > 0 ? fmt(num(it.dose), 3) + it.unit : "—"], ["FREQUENCY", freqText(it.days)], ["TIMING", it.timing]];
+    const meta = [["YOUR DOSE", num(it.dose) > 0 ? fmt(num(it.dose), 3) + " " + unitLabel(it.unit) : "—"], ["FREQUENCY", freqText(it.days)], ["TIMING", it.timing]];
     meta.forEach(([l, v], k) => { const x = pad + 30 + k * 300; g.fillStyle = "#8195b3"; g.font = "600 18px Oswald, sans-serif"; g.fillText(l, x, y + 106); g.fillStyle = k === 0 ? "#3fd0ff" : "#fff"; g.font = "600 30px Oswald, sans-serif"; g.fillText(v, x, y + 142); });
     DN.forEach((d, j) => { const x = pad + 44 + j * 58, cy = y + 172; g.beginPath(); g.arc(x, cy, 12, 0, 7); if (it.days[j]) { g.fillStyle = "#1e90ff"; g.shadowColor = "#1e90ff"; g.shadowBlur = 14; g.fill(); g.shadowBlur = 0; } else { g.strokeStyle = "rgba(120,170,255,.4)"; g.stroke(); }
       g.fillStyle = "#8195b3"; g.font = "600 14px Oswald, sans-serif"; g.textAlign = "left"; g.fillText(d, x + 18, cy + 5); });
